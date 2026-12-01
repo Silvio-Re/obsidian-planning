@@ -4,7 +4,7 @@
 
 // Import all modules
 import { USER_CONFIG, folderQuery, nonWorkingSet } from './config.js';
-import { CLOCK, CALENDAR, ID_MARKER, BLOCK_MARKER, PRIORITY, PRIORITY_RANK, PRIORITY_DEFAULT, priorityRe, durRe, dateRe, idRe, blkRe, parsePriority, fmtHours, ownDur, cleanTitle, baseName } from './constants.js';
+import { fmtDur } from './constants.js';
 import { collectPlannerData } from './parser.js';
 import { computeSchedule } from './scheduler.js';
 import { computeCapacity } from './capacity.js';
@@ -16,7 +16,7 @@ import { renderGantt } from './render/gantt.js';
 import { renderExecutionList } from './render/execution_list.js';
 import { computeSlack, computeAtRisk } from './risk.js';
 import { renderRisk } from './render/risk.js';
-import { renderIgnored, getIgnoreReason } from './render/ignored.js';
+import { renderIgnored } from './render/ignored.js';
 import { renderParsingErrors } from './render/parsing_errors.js';
 import { renderCompleted } from './render/completed.js';
 
@@ -27,7 +27,7 @@ import { renderCompleted } from './render/completed.js';
 const pages = dv.pages(folderQuery(USER_CONFIG.folders));
 
 // Collect all planner data
-const { tasks: all, items, locks, dependents, markSet, warnings: parsingWarnings, completed } = collectPlannerData(pages);
+const { tasks: all, items, locks, warnings: parsingWarnings, completed } = collectPlannerData(pages);
 
 const today = dv.date('today');
 const SCHEDULE_CONFIG = { startHour: USER_CONFIG.startHour, hoursPerDay: USER_CONFIG.hoursPerDay, nonWorkingDays: nonWorkingSet(USER_CONFIG.nonWorkingDays) };
@@ -42,7 +42,7 @@ if (!items.length) {
   if (dupIds.length) {
     const dupWarn = dv.container.createEl('div', { text: '' });
     dupWarn.style.cssText = 'margin-top:12px;font-weight:700;font-size:13px;color:rgb(224,108,117);';
-    dupWarn.innerHTML = `\u26a0 Duplicate task id${dupIds.length > 1 ? 's' : ''}: ${dupIds.map(id => `${id} (${idCounts.get(id)}\u00d7)`).join(', ')}`;
+    dupWarn.textContent = `\u26a0 Duplicate task id${dupIds.length > 1 ? 's' : ''}: ${dupIds.map(id => `${id} (${idCounts.get(id)}\u00d7)`).join(', ')}`;
   }
 
   // ===== LOGIC PHASE =====
@@ -56,7 +56,7 @@ if (!items.length) {
   const late = sched.filter(s => s.late).length;
   const planned = items.reduce((s, it) => s + it.duration, 0);
   const peakDeficit = capacityData.values.length ? -Math.min(0, ...capacityData.values) : 0;
-  deficitSummary.innerHTML = `${late} late ${late === 1 ? 'task' : 'tasks'} \u2014 peak deficit ${fmtHours(peakDeficit)}h \u2014 ${fmtHours(planned)}h planned`;
+  deficitSummary.textContent = `${late} late ${late === 1 ? 'task' : 'tasks'} \u2014 peak deficit ${fmtDur(peakDeficit)} \u2014 ${fmtDur(planned)} planned`;
 
   // ===== RENDERING PHASE =====
   // Each section is a header followed by its own container, appended in order,

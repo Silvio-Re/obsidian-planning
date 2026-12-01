@@ -306,7 +306,7 @@ async function main() {
     const root = runBundle(pages, { today: '2026-09-15' }); // Tuesday
     const svg = findGanttSVG(root);
     assert.ok(svg, 'Gantt SVG rendered');
-    const labels = svg.match(/\([\d.]+h → [^)]*\)/g) || [];
+    const labels = svg.match(/\([^()]*→ [^)]*\)/g) || [];
     // With a 7.8h day (USER_CONFIG.hoursPerDay), an 8h task spills 0.2h into the
     // next day, so finishes cascade: Design ends 16 Sep, Write ends 17 Sep,
     // Build ends workday index 4.1 = Mon 21 Sep (weekend skipped).

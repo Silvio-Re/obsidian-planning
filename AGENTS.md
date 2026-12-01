@@ -70,10 +70,30 @@ The steps, in order:
   `test/render_bundle.test.js` (heavy resvg PNG rendering). If it flakes, re-run; do not "fix" it as
   if it were a logic bug.
 
+## Local deployment
+
+`npm run deploy` rebuilds both artifacts and pastes them into ONE note, one H1 per artifact
+(`# planning`, `# daily`). The default target is
+`/media/sf_Documents/CERIB/Perso/vault/planning dev.md`; `--out <path>` (or
+`PLANNING_DEPLOY_NOTE`) targets another note.
+
+- The note is fully generated — never hand-edit it, the next deploy overwrites it.
+- `npm run deploy -- --check` exits 1 when the note is out of date; `--dry-run` prints the plan
+  and writes nothing.
+- The script refuses a missing artifact, a bundle whose version stamp disagrees with
+  `package.json` (run `npm run build` first), and a target directory that does not exist. It
+  writes through a temp file and renames, so Obsidian never sees a half-written note.
+- Deployment is local only: it never commits, tags, or pushes. The target lives outside the repo.
+
 ## Emoji
 
 All emoji must use `\u{XXXXXX}` escapes (see `EMOJI_REFERENCE.md` and `src/constants.js`). Never
 type literal emoji, and never use 4-digit `\uXXXX` surrogate pairs.
+
+Every marker regex accepts an optional U+FE0F variation selector (`VS16` in `src/constants.js`).
+Obsidian's Tasks plugin and emoji pickers write the stopwatch as `\u{23F1}\u{FE0F}`, and dropping
+that tolerance silently breaks duration parsing: `ownDur` returns 0 and the 0.1h floor in
+`chargeableHours` applies. `test/vs16.test.js` covers the marker, title and end-to-end cases.
 
 ## Rendering notes (Gantt)
 

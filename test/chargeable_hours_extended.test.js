@@ -8,20 +8,20 @@ const NO_MARK_SET = new Set();
 
 console.log('  Testing multi-level nesting...');
 
-// Parent with own duration, child with duration, child without duration (→ minimum 0.1)
+// Parent with own duration, child with duration, child without duration (→ minimum 5 min)
 const child1 = { line: 5, text: "Comander des cartouches 📅 2026-09-14", subtasks: [], completed: false, status: ' ' };
 const child2 = { line: 6, text: "bûcher (puissance durée...) ⏱ 2h", subtasks: [], completed: false, status: ' ' };
 const parent1 = { line: 3, text: "Devis insitu 📅 2026-09-14 🔺   ⏱ 3h ", subtasks: [child1, child2], completed: false, status: ' ' };
 
-assert.strictEqual(chargeableHours(parent1, PATH, NO_MARK_SET), 5.1, 'parent 3h + child(no dur→0.1) + child 2h = 5.1h');
+assert.strictEqual(chargeableHours(parent1, PATH, NO_MARK_SET), 3 + 5 / 60 + 2, 'parent 3h + child(no dur→5 min) + child 2h');
 
-// Parent has own duration, child has duration, grandchildren no duration (→ each 0.1)
+// Parent has own duration, child has duration, grandchildren no duration (→ each 5 min)
 const grandchild1 = { line: 10, text: "train", subtasks: [], completed: false, status: ' ' };
 const grandchild2 = { line: 11, text: "hotel", subtasks: [], completed: false, status: ' ' };
 const child3 = { line: 8, text: "prépa déplacement 📅 2026-09-17 ⏱ 1h", subtasks: [grandchild1, grandchild2], completed: false, status: ' ' };
 const parent2 = { line: 4, text: "Épernon maj du système dic📅 2026-09-24 9:00 (⏱:: 8h)", subtasks: [child3], completed: false, status: ' ' };
 
-assert.strictEqual(chargeableHours(parent2, PATH, NO_MARK_SET), 9.2, 'parent 8h + child 1h + grandchild1(0.1) + grandchild2(0.1) = 9.2h');
+assert.ok(Math.abs(chargeableHours(parent2, PATH, NO_MARK_SET) - (9 + 10 / 60)) < 1e-9, 'parent 8h + child 1h + grandchild1(5 min) + grandchild2(5 min)');
 
 console.log('    multi-level nesting: PASS');
 
@@ -103,10 +103,10 @@ assert.strictEqual(chargeableHours(noSubtasks, PATH, NO_MARK_SET), 2, 'no subtas
 
 console.log('    no subtasks: PASS');
 
-console.log('  Testing zero-duration with no subtasks returns minimum 0.1...');
+console.log('  Testing zero-duration with no subtasks returns minimum 5 min...');
 
 const zeroOnly = { line: 90, text: "no duration task", subtasks: [], completed: false, status: ' ' };
-assert.strictEqual(chargeableHours(zeroOnly, PATH, NO_MARK_SET), 0.1, 'zero duration → minimum 0.1h');
+assert.strictEqual(chargeableHours(zeroOnly, PATH, NO_MARK_SET), 5 / 60, 'zero duration → minimum 5 min');
 
 console.log('    zero-duration minimum: PASS');
 

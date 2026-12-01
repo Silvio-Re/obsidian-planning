@@ -1,8 +1,8 @@
 // src/render/capacity_chart.js - Capacity chart rendering (Obsidian/Dataview dependent)
 // This file uses dv and app - not testable outside Obsidian
 
-import { fmtHours, CALENDAR } from '../constants.js';
-import { esc, escA, renderMd, makeTaskOpener, openTask } from '../utils.js';
+import { fmtDur, CALENDAR } from '../constants.js';
+import { esc, escA, renderMd, openTask } from '../utils.js';
 import { zoomX as zoomXPure, zoomY as zoomYPure, togglePin, clearPins } from '../render_model.js';
 
 /**
@@ -21,7 +21,7 @@ export function renderCapacity(container, capacityData, SCHEDULE) {
     const dueOn = byDay[targetIdx]?.slice().sort((a, b) => b.hours - a.hours) || [];
     const earlier = Object.values(byDay).flat().filter(d => d.i < targetIdx).sort((a, b) => a.i - b.i || b.hours - a.hours);
     const sum = (arr) => arr.reduce((s, d) => s + d.hours, 0);
-    const row = (d) => `<div class="prow" data-path="${escA(d.path)}" data-line="${d.line}" style="cursor:pointer;padding:3px 6px;border-bottom:1px solid rgba(128,128,128,0.15);"><span style="color:${d.inherited ? 'rgb(224,108,117)' : 'rgb(97,175,239)'};font-weight:600;">${esc(d.date)}</span> - ${renderMd(d.title)} <b>(${fmtHours(d.hours)}h)</b><span style="color:gray;font-size:11px;"> - ${esc(d.file)}${d.inherited ? ` - own:${esc(d.ownStr)}` : ''}</span></div>`;
+    const row = (d) => `<div class="prow" data-path="${escA(d.path)}" data-line="${d.line}" style="cursor:pointer;padding:3px 6px;border-bottom:1px solid rgba(128,128,128,0.15);"><span style="color:${d.inherited ? 'rgb(224,108,117)' : 'rgb(97,175,239)'};font-weight:600;">${esc(d.date)}</span> - ${renderMd(d.title)} <b>(${fmtDur(d.hours)})</b><span style="color:gray;font-size:11px;"> - ${esc(d.file)}${d.inherited ? ` - own:${esc(d.ownStr)}` : ''}</span></div>`;
     const list = (arr) => arr.length ? arr.map(row).join('') : `<div style="color:gray;padding:3px 6px;">none</div>`;
     panel.innerHTML = `<div style="margin-top:10px;font-size:13px;border:1px solid rgba(128,128,128,0.25);border-radius:6px;overflow:hidden;"><div style="padding:6px 8px;background:rgba(97,175,239,0.12);font-weight:700;">To meet ${esc(targetDate)} - ${sum(dueOn)}h due that day + ${sum(earlier)}h earlier = <span style="color:rgb(224,108,117);">${sum(dueOn) + sum(earlier)}h total</span></div><div style="padding:5px 8px 2px;font-weight:600;">Tasks due on ${esc(targetDate)} (${dueOn.length} - ${sum(dueOn)}h)</div>${list(dueOn)}<div style="padding:8px 8px 2px;font-weight:600;">Earlier deadlines to clear first (${earlier.length} - ${sum(earlier)}h)</div>${list(earlier)}</div>`;
     panel.querySelectorAll('.prow').forEach(el => openTask(el));
@@ -123,9 +123,9 @@ export function renderCapacity(container, capacityData, SCHEDULE) {
         const h = yBot - yTop;
         const fill = dm.inherited ? 'rgba(224,108,117,0.85)' : 'rgba(97,175,239,0.85)';
         segs += `<rect x="${x - barW / 2}" y="${yTop}" width="${barW}" height="${Math.max(1, h)}" fill="${fill}" stroke="rgba(80,80,80,0.7)" pointer-events="none"/>`;
-        if (h > 18) segs += `<text x="${x}" y="${(yTop + yBot) / 2 + 4}" font-size="12" text-anchor="middle" fill="gray" pointer-events="none">${fmtHours(dm.hours)}h</text>`;
+        if (h > 18) segs += `<text x="${x}" y="${(yTop + yBot) / 2 + 4}" font-size="12" text-anchor="middle" fill="gray" pointer-events="none">${fmtDur(dm.hours)}</text>`;
         const extra = dm.inherited ? ` - own:${dm.ownStr}` : '';
-        lbls += `<text class="lbl" data-path="${escA(dm.path)}" data-line="${dm.line}" x="${x + 9}" y="${m.t + 28 + k * 17}" font-size="12" fill="rgb(97,175,239)" stroke="${halo}" stroke-width="3" paint-order="stroke" cursor="pointer" visibility="${vis}">${esc(dm.date)} - ${esc(dm.title)} (${fmtHours(dm.hours)}h) - ${esc(dm.file)}${esc(extra)}</text>`;
+        lbls += `<text class="lbl" data-path="${escA(dm.path)}" data-line="${dm.line}" x="${x + 9}" y="${m.t + 28 + k * 17}" font-size="12" fill="rgb(97,175,239)" stroke="${halo}" stroke-width="3" paint-order="stroke" cursor="pointer" visibility="${vis}">${esc(dm.date)} - ${esc(dm.title)} (${fmtDur(dm.hours)}) - ${esc(dm.file)}${esc(extra)}</text>`;
       });
       marks += `<g class="mk" data-day="${dayIdx}"><line class="mkline" x1="${x}" y1="${m.t}" x2="${x}" y2="${m.t + ih}" stroke="${lineCol}" pointer-events="none"/>${segs}<rect class="toggle" x="${x - 9}" y="${m.t - 2}" width="18" height="18" fill="transparent" cursor="pointer"/><text x="${x}" y="${m.t + 12}" font-size="13" text-anchor="middle" pointer-events="none">${CALENDAR}</text>${lbls}</g>`;
     });

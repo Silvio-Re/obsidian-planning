@@ -157,6 +157,7 @@ scripts/
   build.js              — Bundles src/**/*.js into planning.md
   validate.mjs          — node --check on every src file + the bundled planning.md and daily.md bodies
   test-runner.js        — Runs all tests (auto-discovers every test/*.test.js|.mjs)
+  deploy.mjs            — Pastes both artifacts into the preview note (see "Local deployment")
   release.mjs           — Gated, idempotent, atomic release CLI (see "Release" below)
 ```
 
@@ -171,6 +172,41 @@ npm run dev       # test + build
 The build reads `src/` in dependency order, inlines `import`/`export`, deduplicates declarations,
 and wraps the result in a ` ```dataviewjs ` block. `npm test` runs a `pretest` hook that rebuilds
 `planning.md` and syntax-validates it, so you always test a fresh bundle — never a stale one.
+
+### Local deployment
+
+The dashboard is not a plugin: it ships as two `dataviewjs` bundles that must be pasted into a
+note. `npm run deploy` rebuilds both artifacts and writes them into one preview note, with an H1
+per artifact:
+
+````markdown
+# planning
+
+```dataviewjs
+…planning.md…
+```
+
+# daily
+
+```dataviewjs
+…daily.md…
+```
+````
+
+The default target is `/media/sf_Documents/CERIB/Perso/vault/planning dev.md`. The note is fully
+generated — hand edits are lost on the next deploy.
+
+```bash
+npm run deploy                      # build, then write the default note
+npm run deploy -- --out <path>      # write another note
+npm run deploy -- --dry-run         # print the plan, write nothing
+npm run deploy -- --check           # exit 1 when the note is out of date
+```
+
+`--out` also reads `PLANNING_DEPLOY_NOTE`. The script refuses a missing artifact, a bundle whose
+version stamp disagrees with `package.json`, and a target directory that does not exist. It writes
+through a temp file and renames, so Obsidian never sees a half-written note. Deployment is local
+only: it never commits, tags, or pushes.
 
 ### Release
 
@@ -209,7 +245,7 @@ never force-pushing, and refusing if the tag already exists. Edit `.github/relea
 2. Add logic to the relevant `src/` module.
 3. `npm test` (rebuilds + validates via `pretest`) — all must pass.
 4. `npm run build` — `planning.md` is regenerated.
-5. Paste `planning.md` into an Obsidian note and verify.
+5. `npm run deploy` — paste both artifacts into the preview note, then verify in Obsidian.
 
 ### Gotchas
 

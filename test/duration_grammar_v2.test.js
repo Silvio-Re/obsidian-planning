@@ -54,11 +54,11 @@ assert.strictEqual(ownDur(mock(CLOCK + ' 2h, voir')), 2, 'unit followed by comma
 assert.strictEqual(ownDur(mock(CLOCK + ' 45 min for setup')), 0.75, 'min followed by prose');
 
 // --- guard rejections: no silent misparse ---
-assert.strictEqual(ownDur(mock(CLOCK + ' 2m')), 0, '⏱ 2m rejected (m is not minutes)');
-assert.strictEqual(ownDur(mock(CLOCK + ':: 2m')), 0, '⏱:: 2m rejected');
+assert.strictEqual(ownDur(mock(CLOCK + ' 2m')), 2 / 60, '⏱ 2m is minutes');
+assert.strictEqual(ownDur(mock(CLOCK + ':: 2m')), 2 / 60, '⏱:: 2m is minutes');
 assert.strictEqual(ownDur(mock(CLOCK + ' 2:75')), 0, '⏱ 2:75 invalid minutes');
 assert.strictEqual(ownDur(mock(CLOCK + ' 2:305')), 0, '⏱ 2:305 trailing digits rejected');
-assert.strictEqual(ownDur(mock(CLOCK + ' 2h30min')), 0, '⏱ 2h30min compound+unit rejected');
+assert.strictEqual(ownDur(mock(CLOCK + ' 2h30min')), 2.5, '⏱ 2h30min hours+minutes with trailing unit');
 assert.strictEqual(ownDur(mock(CLOCK + ' 45 monkeys')), 0, '⏱ 45 monkeys not a duration (backtrack guard)');
 assert.strictEqual(ownDur(mock(CLOCK + ' 4people')), 0, '⏱ 4people rejected');
 assert.strictEqual(ownDur(mock(CLOCK + ' 3hello')), 0, '⏱ 3hello rejected');
@@ -75,7 +75,7 @@ assert.strictEqual(ownDur(mock('')), 0, 'empty text');
 
 // --- durRe raw-match checks (matched span, for cleanTitle consumers) ---
 assert(durRe.test(CLOCK + ' 2h30'), '⏱ 2h30 matches');
-assert(!durRe.test(CLOCK + ' 2m'), '⏱ 2m does not match');
+assert(durRe.test(CLOCK + ' 2m'), '⏱ 2m matches (minutes)');
 assert(!durRe.test(CLOCK + ' 45 monkeys'), '⏱ 45 monkeys does not match');
 
 // --- cleanTitle strips every new form ---

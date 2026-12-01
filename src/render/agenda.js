@@ -3,7 +3,7 @@
 // most actionable view ("what do I do now, and when?").
 // Depends on: dv, app (task openers) — tested via the bundled planning.md.
 
-import { fmtHours } from '../constants.js';
+import { fmtDur } from '../constants.js';
 import { esc, escA, renderMd, openTask } from '../utils.js';
 
 export function renderAgenda(container, agendaRows, calToDT) {
@@ -33,7 +33,7 @@ export function renderAgenda(container, agendaRows, calToDT) {
       `<div class="arow prow" data-path="${escA(e.path)}" data-line="${e.line}" style="cursor:pointer;display:flex;gap:8px;align-items:baseline;padding:3px 8px;border-bottom:1px solid rgba(128,128,128,0.15);">` +
       `<span style="color:${col};font-weight:600;white-space:nowrap;">${time}</span>` +
       `<span style="color:${col};">${icon}</span>` +
-      `<div style="flex:1;overflow:hidden;"><div>${renderMd(e.title)} <b>(${fmtHours(e.hours)}h)</b></div>` +
+      `<div style="flex:1;overflow:hidden;"><div>${renderMd(e.title)} <b>(${fmtDur(e.hours)})</b></div>` +
       `<div style="color:gray;font-size:11px;">${esc(e.file)} \u00b7 ${dueTxt}${lateTag}</div></div></div>`
     );
   });

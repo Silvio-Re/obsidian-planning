@@ -26,8 +26,8 @@ function cancelled(text, line = 0) {
 assert.strictEqual(chargeableHours(mkNode('(⏱:: 5h)'), 'a', new Set()), 5, 'single node 5h');
 assert.strictEqual(chargeableHours(mkNode('(⏱:: 2.5h)'), 'b', new Set()), 2.5, 'single node 2.5h');
 
-// Zero own duration defaults to 0.1h minimum
-assert.strictEqual(chargeableHours(mkNode('no duration here'), 'c', new Set()), 0.1, 'zero duration => 0.1h minimum');
+// Zero own duration defaults to a 5-minute minimum
+assert.strictEqual(chargeableHours(mkNode('no duration here'), 'c', new Set()), 5 / 60, 'zero duration => 5 min minimum');
 
 // Subtasks are included
 const n2 = mkNode('(⏱:: 3h)', [mkNode('(⏱:: 2h)'), mkNode('(⏱:: 1h)')], 0);

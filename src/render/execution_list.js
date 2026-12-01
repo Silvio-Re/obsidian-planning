@@ -1,7 +1,7 @@
 // src/render/execution_list.js - Execution list rendering (Obsidian/Dataview dependent)
 // This file uses dv and app - not testable outside Obsidian
 
-import { fmtHours } from '../constants.js';
+import { fmtDur } from '../constants.js';
 import { esc, escA, renderMd, openTask } from '../utils.js';
 
 /**
@@ -40,7 +40,7 @@ export function renderExecutionList(container, seq, calToDT) {
       lines.push(`<div style="background:rgba(97,175,239,0.08);padding:3px 8px;font-weight:600;color:rgb(97,175,239);font-size:12px;border-bottom:1px solid rgba(128,128,128,0.2);">${esc(dateStr)}</div>`);
     }
 
-    lines.push(`<div class="prow" data-path="${escA(e.path)}" data-line="${e.line}" style="cursor:pointer;display:flex;gap:8px;align-items:baseline;padding:3px 6px;border-bottom:1px solid rgba(128,128,128,0.15);${lateStyle}"><span style="color:${col};font-weight:bold;float:left;width:24px;text-align:right;margin-right:8px;">${i + 1}.</span><div style="flex:1;overflow:hidden;"><div style="margin-bottom:1px;">${renderMd(e.title)} <b>(${fmtHours(e.hours)}h)</b></div><div style="color:gray;font-size:11px;">${esc(e.file)} \u00b7 ${dueTxt}${e.late ? ' \u00b7 <b>LATE</b>' : ''}</div></div></div>`);
+    lines.push(`<div class="prow" data-path="${escA(e.path)}" data-line="${e.line}" style="cursor:pointer;display:flex;gap:8px;align-items:baseline;padding:3px 6px;border-bottom:1px solid rgba(128,128,128,0.15);${lateStyle}"><span style="color:${col};font-weight:bold;float:left;width:24px;text-align:right;margin-right:8px;">${i + 1}.</span><div style="flex:1;overflow:hidden;"><div style="margin-bottom:1px;">${renderMd(e.title)} <b>(${fmtDur(e.hours)})</b></div><div style="color:gray;font-size:11px;">${esc(e.file)} \u00b7 ${dueTxt}${e.late ? ' \u00b7 <b>LATE</b>' : ''}</div></div></div>`);
   });
 
   planDiv.innerHTML = lines.join('');

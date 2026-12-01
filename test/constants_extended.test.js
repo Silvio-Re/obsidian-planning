@@ -1,9 +1,9 @@
 import assert from 'assert';
 import {
   CLOCK, CALENDAR, ID_MARKER, BLOCK_MARKER, CHECK,
-  PRIORITY, PRIORITY_RANK, PRIORITY_DEFAULT, PRIORITY_BY_RANK,
+  PRIORITY, PRIORITY_BY_RANK,
   priorityRe, durRe, dateRe, idRe, blkRe, completionRe,
-  parsePriority, ownDur, cleanTitle, baseName, fmtHours, priorityEmoji, formatCompletedLine,
+  ownDur, cleanTitle, baseName, fmtHours, priorityEmoji, formatCompletedLine,
   completionMonth, filterByCompletionMonth, currentMonth,
   completionKey, filterByCompletionRange, monthStartKey, monthEndKey,
   isCompleteDate, normDate
@@ -26,13 +26,6 @@ assert(priorityRe.test('task ' + PRIORITY.P0 + ' something'), 'P0 in middle matc
 
 // No priority
 assert(!priorityRe.test('no priority marker here'), 'no priority returns false');
-
-// Priority-like text that is NOT a priority
-const fakePriorities = ['🔺', 'P0', 'P1', 'p0', 'priority'];
-fakePriorities.forEach(fp => {
-  // These should NOT match the emoji regex (only emoji chars match)
-  // Actually, the fakePriorities don't contain emoji so they won't match
-});
 
 console.log('    priorityRe: PASS');
 
@@ -61,7 +54,7 @@ assert(durRe.test('(' + CLOCK + '::   2h)'), '(⏱::   2h) triple space matches'
 assert(!durRe.test('just text'), 'no duration returns false');
 assert(!durRe.test(CLOCK + 'h'), '⏱h no number returns false');
 assert(!durRe.test(CLOCK + ' abc'), '⏱ abc no number returns false');
-assert(!durRe.test(CLOCK + ' 2m'), '⏱ 2m minutes not hours returns false');
+assert(durRe.test(CLOCK + ' 2m'), '⏱ 2m is minutes');
 assert(!durRe.test(CLOCK + '::'), '⏱:: no number returns false');
 
 // Duration with text before/after

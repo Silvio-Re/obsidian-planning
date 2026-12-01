@@ -87,6 +87,11 @@ const CALENDAR_CHAR = '\u{1F4C5}';  // U+1F4C5: CALENDAR
 const ID_CHAR = '\u{1F194}';  // U+1F194: SQUARED CL
 const BLOCK_CHAR = '\u{26D4}';  // U+26D4: CROSSED SWORDS
 
+// Emoji variation selector (U+FE0F). Text-presentation symbols — the stopwatch U+23F1 and
+// the up/down double triangles U+23EB/23EC — render as emoji only with it, so Obsidian's Tasks
+// plugin and emoji pickers write it. Every marker regex accepts it optionally.
+const VS16 = '\\uFE0F?';
+
 const CLOCK = CLOCK_CHAR;
 const CHECK = CHECK_CHAR;
 const CALENDAR = CALENDAR_CHAR;
@@ -130,37 +135,37 @@ function priorityEmoji(rank) {
 // \s becomes \\s, \d becomes \\d, etc.
 
 const priorityRe = new RegExp(
-  `(${P0}|${P1}|${P2}|${P3}|${P4})\\uFE0F?`,
+  `(${P0}|${P1}|${P2}|${P3}|${P4})${VS16}`,
   'u'
 );
 
 const durRe = new RegExp(
-  `${CLOCK_CHAR} *(?::: *)?(?:` +
-  `(?<th>\\d{1,2})[:h](?<tmm>\\d{2})(?![A-Za-z\\d])` +
-  `|(?<num>\\d+(?:[.,]\\d+)?) *(?<unit>h|hours?|d|days?|j|jours?|min(?:ute)?s?)(?![A-Za-z\\d])` +
+  `${CLOCK_CHAR}${VS16} *(?::: *)?(?:` +
+  `(?<th>\\d{1,2})[:h](?<tmm>\\d{2})(?:m(?:in)?(?:ute)?s?)?(?![A-Za-z\\d])` +
+  `|(?<num>\\d+(?:[.,]\\d+)?) *(?<unit>h|hours?|heures?|d|days?|j|jours?|journées?|min(?:ute)?s?|mn|m)(?![A-Za-z\\d])` +
   `|(?<bnum>\\d{1,2}(?:[.,]\\d+)?)(?![A-Za-z\\d:]|\\s+[A-Za-z]|,\\s*[A-Za-z])` +
   `)`,
   'iu'
 );
 
 const dateRe = new RegExp(
-  `${CALENDAR_CHAR}\\s*\\[*\\s*(\\d{4}-\\d{2}-\\d{2})(?:\\s*\\]*\\s*(\\d{1,2}):(\\d{2}))?`,
+  `${CALENDAR_CHAR}${VS16}\\s*\\[*\\s*(\\d{4}-\\d{2}-\\d{2})(?:\\s*\\]*\\s*(\\d{1,2}):(\\d{2}))?`,
   'u'
 );
 
 const idRe = new RegExp(
-  `${ID_CHAR}\\s*([\\w-]+)`,
+  `${ID_CHAR}${VS16}\\s*([\\w-]+)`,
   'u'
 );
 
 // Completion date marker (✅ YYYY-MM-DD). Optional surrounding brackets/spaces are tolerated.
 const completionRe = new RegExp(
-  `${CHECK_CHAR} *\\[*\\s*([0-9]{4}-[0-9]{2}-[0-9]{2})`,
+  `${CHECK_CHAR}${VS16} *\\[*\\s*([0-9]{4}-[0-9]{2}-[0-9]{2})`,
   'u'
 );
 
 const blkRe = new RegExp(
-  `${BLOCK_CHAR}\\s*([\\w,\\-\\s]+)`,
+  `${BLOCK_CHAR}${VS16}\\s*([\\w,\\-\\s]+)`,
   'u'
 );
 
@@ -172,6 +177,25 @@ function parsePriority(text) {
 
 function fmtHours(h) {
   return h.toFixed(1).replace(/\.0$/, '');
+}
+
+// Format a duration for display in the largest unit that reads naturally: minutes below one
+// hour, hours up to one working day, days above it. Past one day the hour value is kept in
+// parentheses because the working day is an abstraction (1j = hoursPerDay, 7.8h by default).
+function fmtDur(h) {
+  const perDay = USER_CONFIG?.hoursPerDay || 7.8;
+  if (!(h > 0)) return '0h';
+  if (h < 1) {
+    const m = Math.round(h * 60);
+    if (m < 60) return `${m} min`;
+  }
+  if (h < perDay - 1e-9) return `${fmtHours(h)}h`;
+  const d = h / perDay;
+  if (Math.abs(d - 1) < 1e-6) return '1j';
+  const days = Math.abs(d - Math.round(d)) < 1e-6
+    ? String(Math.round(d))
+    : d.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+  return `${days}j \u00b7 ${fmtHours(h)}h`;
 }
 
 // --- Completion-date filtering (used by the Completed Tasks month filter) ---
@@ -256,7 +280,7 @@ function formatCompletedLine(t) {
   const out = ['- [x]'];
   if (t.title) out.push(t.title);
   if (t.dlStr) out.push(`${CALENDAR} [[[${t.dlStr}](${t.dlStr})]]`);
-  if (t.hours && t.hours > 0) out.push(`${CLOCK} ${fmtHours(t.hours)}h`);
+  if (t.hours && t.hours > 0) out.push(`${CLOCK} ${fmtDur(t.hours)}`);
   out.push(priorityEmoji(t.priority));
   if (t.compDate) out.push(`${CHECK} ${t.compDate}`);
   return out.join(' ');
@@ -275,7 +299,7 @@ function ownDur(t) {
   if (raw == null) return 0;
   const unit = (g.unit ?? 'h').toLowerCase();
   const v = toNum(raw);
-  if (unit.startsWith('min')) return v / 60;
+  if (unit === 'm' || unit === 'mn' || unit.startsWith('min')) return v / 60;
   if (unit === 'd' || unit === 'j' || unit.startsWith('day') || unit.startsWith('jour')) {
     return v * (USER_CONFIG?.hoursPerDay || 7.8);
   }
@@ -288,7 +312,7 @@ function cleanTitle(text) {
   // This pattern removes from the first metadata char to the end
   const metadataChars = `${CALENDAR_CHAR}${ID_CHAR}${BLOCK_CHAR}${P0}${P1}${P2}${P3}${P4}`;
   const metadataPattern = new RegExp(
-    `[${metadataChars}\\uFE0F].*`,
+    `(?:[${metadataChars}])${VS16}.*`,
     'u'
   );
   return text
@@ -720,6 +744,10 @@ function buildGraph(all) {
 }
 
 // --- Chargeable Hours Calculation ---
+// A task with no duration still occupies a slot; the fallback is 5 minutes (the plugin's
+// smallest preset), so it stays visible in the schedule and reads as "5 min".
+const MIN_DURATION_HOURS = 5 / 60;
+
 function chargeableHours(node, path, markSet) {
   let sum = ownDur(node);
   for (const c of node.subtasks ?? []) {
@@ -727,7 +755,7 @@ function chargeableHours(node, path, markSet) {
     if (markSet.has(`${path}:${c.line}`)) continue;
     sum += chargeableHours(c, path, markSet);
   }
-  return sum === 0 ? 0.1 : sum;
+  return sum === 0 ? MIN_DURATION_HOURS : sum;
 }
 
 // --- Main Data Collection ---
@@ -1327,7 +1355,7 @@ function renderAgenda(container, agendaRows, calToDT) {
       `<div class="arow prow" data-path="${escA(e.path)}" data-line="${e.line}" style="cursor:pointer;display:flex;gap:8px;align-items:baseline;padding:3px 8px;border-bottom:1px solid rgba(128,128,128,0.15);">` +
       `<span style="color:${col};font-weight:600;white-space:nowrap;">${time}</span>` +
       `<span style="color:${col};">${icon}</span>` +
-      `<div style="flex:1;overflow:hidden;"><div>${renderMd(e.title)} <b>(${fmtHours(e.hours)}h)</b></div>` +
+      `<div style="flex:1;overflow:hidden;"><div>${renderMd(e.title)} <b>(${fmtDur(e.hours)})</b></div>` +
       `<div style="color:gray;font-size:11px;">${esc(e.file)} \u00b7 ${dueTxt}${lateTag}</div></div></div>`
     );
   });
@@ -1403,23 +1431,49 @@ function computeAtRisk(slacked, SCHEDULE) {
 // Obsidian/Dataview dependent — tested via the bundled planning.md.
 
 
+// Inline markdown supported by renderMd (**bold**, ~~del~~, `code`), rebuilt as DOM nodes so
+// this panel never assigns innerHTML.
+function appendRichText(parent, text) {
+  const parts = String(text).split(/(\*\*[^*]+\*\*|~~[^~]+~~|`[^`]+`)/);
+  for (const part of parts) {
+    if (!part) continue;
+    if (part.length > 4 && part.startsWith('**') && part.endsWith('**')) parent.createEl('strong', { text: part.slice(2, -2) });
+    else if (part.length > 4 && part.startsWith('~~') && part.endsWith('~~')) parent.createEl('del', { text: part.slice(2, -2) });
+    else if (part.length > 2 && part.startsWith('`') && part.endsWith('`')) parent.createEl('code', { text: part.slice(1, -1) });
+    else parent.createEl('span', { text: part });
+  }
+}
+
 function renderRisk(container, atRisk) {
   const div = container.createEl('div');
   div.style.cssText = 'font-size:13px;border:1px solid rgba(128,128,128,0.25);border-radius:6px;overflow:hidden;';
   if (!atRisk.length) {
-    div.innerHTML = '<div style="padding:8px;color:gray;font-size:12px;text-align:center;">No thin-margin tasks — every on-time task keeps at least a quarter day of slack before its deadline.</div>';
+    const empty = div.createEl('div', { text: 'No thin-margin tasks — every on-time task keeps at least a quarter day of slack before its deadline.' });
+    empty.style.cssText = 'padding:8px;color:gray;font-size:12px;text-align:center;';
     return;
   }
-  div.innerHTML = atRisk.map(t => `
-    <div class="prow" data-path="${escA(t.path)}" data-line="${t.line}"
-         style="cursor:pointer;display:flex;gap:8px;align-items:baseline;padding:4px 8px;border-bottom:1px solid rgba(128,128,128,0.15);">
-      <span style="color:rgb(255,165,80);font-weight:bold;">${fmtHours(Math.max(0, t.slackHours))}h</span>
-      <div style="flex:1;overflow:hidden;">
-        <div>${renderMd(t.title)} <b>(${fmtHours(t.duration)}h)</b></div>
-        <div style="color:gray;font-size:11px;margin-top:2px;">slack before due ${esc(t.deadline.toFormat('dd LLL yyyy'))} · ${esc(t.file)}</div>
-      </div>
-    </div>`).join('');
-  div.querySelectorAll('.prow').forEach(el => openTask(el));
+  for (const t of atRisk) {
+    const row = div.createEl('div');
+    row.className = 'prow';
+    row.setAttribute('data-path', t.path);
+    row.setAttribute('data-line', String(t.line));
+    row.style.cssText = 'cursor:pointer;display:flex;gap:8px;align-items:baseline;padding:4px 8px;border-bottom:1px solid rgba(128,128,128,0.15);';
+
+    const slack = row.createEl('span', { text: fmtDur(Math.max(0, t.slackHours)) });
+    slack.style.cssText = 'color:rgb(255,165,80);font-weight:bold;';
+
+    const body = row.createEl('div');
+    body.style.cssText = 'flex:1;overflow:hidden;';
+
+    const title = body.createEl('div');
+    appendRichText(title, t.title);
+    title.createEl('b', { text: ` (${fmtDur(t.duration)})` });
+
+    const meta = body.createEl('div', { text: `slack before due ${t.deadline.toFormat('dd LLL yyyy')} · ${t.file}` });
+    meta.style.cssText = 'color:gray;font-size:11px;margin-top:2px;';
+
+    openTask(row);
+  }
 }
 
 
@@ -1446,7 +1500,7 @@ function renderCapacity(container, capacityData, SCHEDULE) {
     const dueOn = byDay[targetIdx]?.slice().sort((a, b) => b.hours - a.hours) || [];
     const earlier = Object.values(byDay).flat().filter(d => d.i < targetIdx).sort((a, b) => a.i - b.i || b.hours - a.hours);
     const sum = (arr) => arr.reduce((s, d) => s + d.hours, 0);
-    const row = (d) => `<div class="prow" data-path="${escA(d.path)}" data-line="${d.line}" style="cursor:pointer;padding:3px 6px;border-bottom:1px solid rgba(128,128,128,0.15);"><span style="color:${d.inherited ? 'rgb(224,108,117)' : 'rgb(97,175,239)'};font-weight:600;">${esc(d.date)}</span> - ${renderMd(d.title)} <b>(${fmtHours(d.hours)}h)</b><span style="color:gray;font-size:11px;"> - ${esc(d.file)}${d.inherited ? ` - own:${esc(d.ownStr)}` : ''}</span></div>`;
+    const row = (d) => `<div class="prow" data-path="${escA(d.path)}" data-line="${d.line}" style="cursor:pointer;padding:3px 6px;border-bottom:1px solid rgba(128,128,128,0.15);"><span style="color:${d.inherited ? 'rgb(224,108,117)' : 'rgb(97,175,239)'};font-weight:600;">${esc(d.date)}</span> - ${renderMd(d.title)} <b>(${fmtDur(d.hours)})</b><span style="color:gray;font-size:11px;"> - ${esc(d.file)}${d.inherited ? ` - own:${esc(d.ownStr)}` : ''}</span></div>`;
     const list = (arr) => arr.length ? arr.map(row).join('') : `<div style="color:gray;padding:3px 6px;">none</div>`;
     panel.innerHTML = `<div style="margin-top:10px;font-size:13px;border:1px solid rgba(128,128,128,0.25);border-radius:6px;overflow:hidden;"><div style="padding:6px 8px;background:rgba(97,175,239,0.12);font-weight:700;">To meet ${esc(targetDate)} - ${sum(dueOn)}h due that day + ${sum(earlier)}h earlier = <span style="color:rgb(224,108,117);">${sum(dueOn) + sum(earlier)}h total</span></div><div style="padding:5px 8px 2px;font-weight:600;">Tasks due on ${esc(targetDate)} (${dueOn.length} - ${sum(dueOn)}h)</div>${list(dueOn)}<div style="padding:8px 8px 2px;font-weight:600;">Earlier deadlines to clear first (${earlier.length} - ${sum(earlier)}h)</div>${list(earlier)}</div>`;
     panel.querySelectorAll('.prow').forEach(el => openTask(el));
@@ -1548,9 +1602,9 @@ function renderCapacity(container, capacityData, SCHEDULE) {
         const h = yBot - yTop;
         const fill = dm.inherited ? 'rgba(224,108,117,0.85)' : 'rgba(97,175,239,0.85)';
         segs += `<rect x="${x - barW / 2}" y="${yTop}" width="${barW}" height="${Math.max(1, h)}" fill="${fill}" stroke="rgba(80,80,80,0.7)" pointer-events="none"/>`;
-        if (h > 18) segs += `<text x="${x}" y="${(yTop + yBot) / 2 + 4}" font-size="12" text-anchor="middle" fill="gray" pointer-events="none">${fmtHours(dm.hours)}h</text>`;
+        if (h > 18) segs += `<text x="${x}" y="${(yTop + yBot) / 2 + 4}" font-size="12" text-anchor="middle" fill="gray" pointer-events="none">${fmtDur(dm.hours)}</text>`;
         const extra = dm.inherited ? ` - own:${dm.ownStr}` : '';
-        lbls += `<text class="lbl" data-path="${escA(dm.path)}" data-line="${dm.line}" x="${x + 9}" y="${m.t + 28 + k * 17}" font-size="12" fill="rgb(97,175,239)" stroke="${halo}" stroke-width="3" paint-order="stroke" cursor="pointer" visibility="${vis}">${esc(dm.date)} - ${esc(dm.title)} (${fmtHours(dm.hours)}h) - ${esc(dm.file)}${esc(extra)}</text>`;
+        lbls += `<text class="lbl" data-path="${escA(dm.path)}" data-line="${dm.line}" x="${x + 9}" y="${m.t + 28 + k * 17}" font-size="12" fill="rgb(97,175,239)" stroke="${halo}" stroke-width="3" paint-order="stroke" cursor="pointer" visibility="${vis}">${esc(dm.date)} - ${esc(dm.title)} (${fmtDur(dm.hours)}) - ${esc(dm.file)}${esc(extra)}</text>`;
       });
       marks += `<g class="mk" data-day="${dayIdx}"><line class="mkline" x1="${x}" y1="${m.t}" x2="${x}" y2="${m.t + ih}" stroke="${lineCol}" pointer-events="none"/>${segs}<rect class="toggle" x="${x - 9}" y="${m.t - 2}" width="18" height="18" fill="transparent" cursor="pointer"/><text x="${x}" y="${m.t + 12}" font-size="13" text-anchor="middle" pointer-events="none">${CALENDAR}</text>${lbls}</g>`;
     });
@@ -1772,7 +1826,7 @@ function renderGantt(container, scheduleData) {
       const stroke = late ? 'rgb(150,0,0)' : 'rgba(255,255,255,0.6)';
       const sw = late ? 2 : 1;
       const tag = late ? '(late \u2014 prerequisite late)' : '(locked)';
-      return `<rect class="gbar" data-path="${escA(l.path)}" data-line="${l.line}" x="${x1}" y="${y}" width="${w}" height="${rh - 8}" rx="3" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" cursor="pointer"><title>${esc(l.title)} \u00b7 ${l.day.toFormat('yyyy-MM-dd')} ${String(l.hour).padStart(2, '0')}:${String(l.min).padStart(2, '0')} \u00b7 ${fmtHours(l.hours)}h ${tag}</title></rect>`;
+      return `<rect class="gbar" data-path="${escA(l.path)}" data-line="${l.line}" x="${x1}" y="${y}" width="${w}" height="${rh - 8}" rx="3" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" cursor="pointer"><title>${esc(l.title)} \u00b7 ${l.day.toFormat('yyyy-MM-dd')} ${String(l.hour).padStart(2, '0')}:${String(l.min).padStart(2, '0')} \u00b7 ${fmtDur(l.hours)} ${tag}</title></rect>`;
     };
 
     const taskBars = (s, y, ri, setRow = true) => {
@@ -1813,7 +1867,7 @@ function renderGantt(container, scheduleData) {
         // -\u03b5: a segment ending exactly at a day boundary (endCal 4.0 = end of Friday)
         // belongs to that working day, not to the midnight that follows it.
         const finish = calToDT(nodeEnd(c) - 1e-6).toFormat('dd LLL');
-        rows += `<rect x="0" y="${y}" width="${W}" height="${rh}" fill="${bg}"/> <text x="${ind}" y="${y + rh / 2 + 4}" font-size="12" fill="${col}" pointer-events="none">${tri} ${icon} ${esc(clip(c.label, Math.max(8, 34 - r.depth * 3)))} <tspan fill="gray">(${fmtHours(c.total)}h \u2192 ${finish})</tspan></text>`;
+        rows += `<rect x="0" y="${y}" width="${W}" height="${rh}" fill="${bg}"/> <text x="${ind}" y="${y + rh / 2 + 4}" font-size="12" fill="${col}" pointer-events="none">${tri} ${icon} ${esc(clip(c.label, Math.max(8, 34 - r.depth * 3)))} <tspan fill="gray">(${fmtDur(c.total)} \u2192 ${finish})</tspan></text>`;
         if (isColl) {
           collectEntries(c, []).forEach(en => {
             if (en.k === 'task') rows += taskBars(en.s, y + 5, ri);
@@ -1829,12 +1883,12 @@ function renderGantt(container, scheduleData) {
         const late = l.displayLate;
         const textColor = late ? 'rgb(224,108,117)' : 'rgb(198,120,221)';
         const lateTag = late ? ' \u00b7 <tspan font-weight="bold">LATE</tspan>' : '';
-        rows += `<text class="glabel" data-path="${escA(l.path)}" data-line="${l.line}" x="${ind + 6}" y="${y + rh / 2 + 4}" font-size="12" fill="${textColor}" cursor="pointer">\u{1F4CC} ${esc(clip(l.title, Math.max(6, 26 - r.depth * 3)))} (${fmtHours(l.hours)}h)${lateTag}</text>` + meetBar(l, y + 4, ri);
+        rows += `<text class="glabel" data-path="${escA(l.path)}" data-line="${l.line}" x="${ind + 6}" y="${y + rh / 2 + 4}" font-size="12" fill="${textColor}" cursor="pointer">\u{1F4CC} ${esc(clip(l.title, Math.max(6, 26 - r.depth * 3)))} (${fmtDur(l.hours)})${lateTag}</text>` + meetBar(l, y + 4, ri);
         return;
       }
       const s = r.s;
       const textColor = s.late ? (s.priority === 3 || s.priority === 4 ? 'rgb(128,128,128)' : (s.priority === 2 ? 'rgb(255,165,80)' : 'rgb(224,108,117)')) : 'gray';
-      rows += `<text class="glabel" data-path="${escA(s.path)}" data-line="${s.line}" x="${ind + 6}" y="${y + rh / 2 + 4}" font-size="12" fill="${textColor}" cursor="pointer">${esc(clip(s.title, Math.max(6, 26 - r.depth * 3)))} (${fmtHours(s.duration)}h)</text>` + taskBars(s, y + 4, ri);
+      rows += `<text class="glabel" data-path="${escA(s.path)}" data-line="${s.line}" x="${ind + 6}" y="${y + rh / 2 + 4}" font-size="12" fill="${textColor}" cursor="pointer">${esc(clip(s.title, Math.max(6, 26 - r.depth * 3)))} (${fmtDur(s.duration)})</text>` + taskBars(s, y + 4, ri);
       const dx = xAt(s.dlIdx);
       rows += `<line x1="${dx}" y1="${y + 2}" x2="${dx}" y2="${y + rh - 2}" stroke="${s.late ? 'rgb(224,108,117)' : 'rgb(152,195,121)'}" stroke-width="2" stroke-dasharray="3 2" pointer-events="none"/>`;
     });
@@ -1958,7 +2012,7 @@ function renderExecutionList(container, seq, calToDT) {
       lines.push(`<div style="background:rgba(97,175,239,0.08);padding:3px 8px;font-weight:600;color:rgb(97,175,239);font-size:12px;border-bottom:1px solid rgba(128,128,128,0.2);">${esc(dateStr)}</div>`);
     }
 
-    lines.push(`<div class="prow" data-path="${escA(e.path)}" data-line="${e.line}" style="cursor:pointer;display:flex;gap:8px;align-items:baseline;padding:3px 6px;border-bottom:1px solid rgba(128,128,128,0.15);${lateStyle}"><span style="color:${col};font-weight:bold;float:left;width:24px;text-align:right;margin-right:8px;">${i + 1}.</span><div style="flex:1;overflow:hidden;"><div style="margin-bottom:1px;">${renderMd(e.title)} <b>(${fmtHours(e.hours)}h)</b></div><div style="color:gray;font-size:11px;">${esc(e.file)} \u00b7 ${dueTxt}${e.late ? ' \u00b7 <b>LATE</b>' : ''}</div></div></div>`);
+    lines.push(`<div class="prow" data-path="${escA(e.path)}" data-line="${e.line}" style="cursor:pointer;display:flex;gap:8px;align-items:baseline;padding:3px 6px;border-bottom:1px solid rgba(128,128,128,0.15);${lateStyle}"><span style="color:${col};font-weight:bold;float:left;width:24px;text-align:right;margin-right:8px;">${i + 1}.</span><div style="flex:1;overflow:hidden;"><div style="margin-bottom:1px;">${renderMd(e.title)} <b>(${fmtDur(e.hours)})</b></div><div style="color:gray;font-size:11px;">${esc(e.file)} \u00b7 ${dueTxt}${e.late ? ' \u00b7 <b>LATE</b>' : ''}</div></div></div>`);
   });
 
   planDiv.innerHTML = lines.join('');
@@ -2134,7 +2188,7 @@ function renderCompleted(container, completed, today, opts = {}) {
       `border-bottom:1px solid rgba(128,128,128,0.1);background:${bg};cursor:pointer;">` +
       `<span style="color:${col}">${tri}</span><span style="color:${col}">${icon}</span>` +
       `<span style="color:${col};flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${label}</span>` +
-      `<span style="color:gray;font-size:12px;white-space:nowrap;">(${fmtHours(c.total)}h)</span></div>`
+      `<span style="color:gray;font-size:12px;white-space:nowrap;">(${fmtDur(c.total)})</span></div>`
     );
   }
 
@@ -2146,7 +2200,7 @@ function renderCompleted(container, completed, today, opts = {}) {
       `<div class="crow" data-path="${escA(t.path)}" data-line="${t.line}" ` +
       `style="display:flex;align-items:center;gap:4px;padding:3px 8px;padding-left:${ind}px;` +
       `border-bottom:1px solid rgba(128,128,128,0.1);">` +
-      `<span style="color:gray;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;">${title} (${fmtHours(t.hours)}h)</span>` +
+      `<span style="color:gray;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;">${title} (${fmtDur(t.hours)})</span>` +
       `${date}</div>`
     );
   }
@@ -2354,7 +2408,7 @@ function buildExecutionSequence(sched, locks, today) {
 const pages = dv.pages(folderQuery(USER_CONFIG.folders));
 
 // Collect all planner data
-const { tasks: all, items, locks, dependents, markSet, warnings: parsingWarnings, completed } = collectPlannerData(pages);
+const { tasks: all, items, locks, warnings: parsingWarnings, completed } = collectPlannerData(pages);
 
 const today = dv.date('today');
 const SCHEDULE_CONFIG = { startHour: USER_CONFIG.startHour, hoursPerDay: USER_CONFIG.hoursPerDay, nonWorkingDays: nonWorkingSet(USER_CONFIG.nonWorkingDays) };
@@ -2369,7 +2423,7 @@ if (!items.length) {
   if (dupIds.length) {
     const dupWarn = dv.container.createEl('div', { text: '' });
     dupWarn.style.cssText = 'margin-top:12px;font-weight:700;font-size:13px;color:rgb(224,108,117);';
-    dupWarn.innerHTML = `\u26a0 Duplicate task id${dupIds.length > 1 ? 's' : ''}: ${dupIds.map(id => `${id} (${idCounts.get(id)}\u00d7)`).join(', ')}`;
+    dupWarn.textContent = `\u26a0 Duplicate task id${dupIds.length > 1 ? 's' : ''}: ${dupIds.map(id => `${id} (${idCounts.get(id)}\u00d7)`).join(', ')}`;
   }
 
   // ===== LOGIC PHASE =====
@@ -2383,7 +2437,7 @@ if (!items.length) {
   const late = sched.filter(s => s.late).length;
   const planned = items.reduce((s, it) => s + it.duration, 0);
   const peakDeficit = capacityData.values.length ? -Math.min(0, ...capacityData.values) : 0;
-  deficitSummary.innerHTML = `${late} late ${late === 1 ? 'task' : 'tasks'} \u2014 peak deficit ${fmtHours(peakDeficit)}h \u2014 ${fmtHours(planned)}h planned`;
+  deficitSummary.textContent = `${late} late ${late === 1 ? 'task' : 'tasks'} \u2014 peak deficit ${fmtDur(peakDeficit)} \u2014 ${fmtDur(planned)} planned`;
 
   // ===== RENDERING PHASE =====
   // Each section is a header followed by its own container, appended in order,

@@ -207,6 +207,10 @@ export function buildGraph(all) {
 }
 
 // --- Chargeable Hours Calculation ---
+// A task with no duration still occupies a slot; the fallback is 5 minutes (the plugin's
+// smallest preset), so it stays visible in the schedule and reads as "5 min".
+const MIN_DURATION_HOURS = 5 / 60;
+
 export function chargeableHours(node, path, markSet) {
   let sum = ownDur(node);
   for (const c of node.subtasks ?? []) {
@@ -214,7 +218,7 @@ export function chargeableHours(node, path, markSet) {
     if (markSet.has(`${path}:${c.line}`)) continue;
     sum += chargeableHours(c, path, markSet);
   }
-  return sum === 0 ? 0.1 : sum;
+  return sum === 0 ? MIN_DURATION_HOURS : sum;
 }
 
 // --- Main Data Collection ---

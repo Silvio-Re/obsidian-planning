@@ -1,7 +1,7 @@
 // src/render/gantt.js - Gantt chart rendering (Obsidian/Dataview dependent)
 // This file uses dv and app - not testable outside Obsidian
 
-import { fmtHours } from '../constants.js';
+import { fmtDur } from '../constants.js';
 import { esc, escA, clip, renderMd, makeTaskOpener, openTask } from '../utils.js';
 import { CALENDAR } from '../constants.js';
 
@@ -152,7 +152,7 @@ export function renderGantt(container, scheduleData) {
       const stroke = late ? 'rgb(150,0,0)' : 'rgba(255,255,255,0.6)';
       const sw = late ? 2 : 1;
       const tag = late ? '(late \u2014 prerequisite late)' : '(locked)';
-      return `<rect class="gbar" data-path="${escA(l.path)}" data-line="${l.line}" x="${x1}" y="${y}" width="${w}" height="${rh - 8}" rx="3" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" cursor="pointer"><title>${esc(l.title)} \u00b7 ${l.day.toFormat('yyyy-MM-dd')} ${String(l.hour).padStart(2, '0')}:${String(l.min).padStart(2, '0')} \u00b7 ${fmtHours(l.hours)}h ${tag}</title></rect>`;
+      return `<rect class="gbar" data-path="${escA(l.path)}" data-line="${l.line}" x="${x1}" y="${y}" width="${w}" height="${rh - 8}" rx="3" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" cursor="pointer"><title>${esc(l.title)} \u00b7 ${l.day.toFormat('yyyy-MM-dd')} ${String(l.hour).padStart(2, '0')}:${String(l.min).padStart(2, '0')} \u00b7 ${fmtDur(l.hours)} ${tag}</title></rect>`;
     };
 
     const taskBars = (s, y, ri, setRow = true) => {
@@ -193,7 +193,7 @@ export function renderGantt(container, scheduleData) {
         // -\u03b5: a segment ending exactly at a day boundary (endCal 4.0 = end of Friday)
         // belongs to that working day, not to the midnight that follows it.
         const finish = calToDT(nodeEnd(c) - 1e-6).toFormat('dd LLL');
-        rows += `<rect x="0" y="${y}" width="${W}" height="${rh}" fill="${bg}"/> <text x="${ind}" y="${y + rh / 2 + 4}" font-size="12" fill="${col}" pointer-events="none">${tri} ${icon} ${esc(clip(c.label, Math.max(8, 34 - r.depth * 3)))} <tspan fill="gray">(${fmtHours(c.total)}h \u2192 ${finish})</tspan></text>`;
+        rows += `<rect x="0" y="${y}" width="${W}" height="${rh}" fill="${bg}"/> <text x="${ind}" y="${y + rh / 2 + 4}" font-size="12" fill="${col}" pointer-events="none">${tri} ${icon} ${esc(clip(c.label, Math.max(8, 34 - r.depth * 3)))} <tspan fill="gray">(${fmtDur(c.total)} \u2192 ${finish})</tspan></text>`;
         if (isColl) {
           collectEntries(c, []).forEach(en => {
             if (en.k === 'task') rows += taskBars(en.s, y + 5, ri);
@@ -209,12 +209,12 @@ export function renderGantt(container, scheduleData) {
         const late = l.displayLate;
         const textColor = late ? 'rgb(224,108,117)' : 'rgb(198,120,221)';
         const lateTag = late ? ' \u00b7 <tspan font-weight="bold">LATE</tspan>' : '';
-        rows += `<text class="glabel" data-path="${escA(l.path)}" data-line="${l.line}" x="${ind + 6}" y="${y + rh / 2 + 4}" font-size="12" fill="${textColor}" cursor="pointer">\u{1F4CC} ${esc(clip(l.title, Math.max(6, 26 - r.depth * 3)))} (${fmtHours(l.hours)}h)${lateTag}</text>` + meetBar(l, y + 4, ri);
+        rows += `<text class="glabel" data-path="${escA(l.path)}" data-line="${l.line}" x="${ind + 6}" y="${y + rh / 2 + 4}" font-size="12" fill="${textColor}" cursor="pointer">\u{1F4CC} ${esc(clip(l.title, Math.max(6, 26 - r.depth * 3)))} (${fmtDur(l.hours)})${lateTag}</text>` + meetBar(l, y + 4, ri);
         return;
       }
       const s = r.s;
       const textColor = s.late ? (s.priority === 3 || s.priority === 4 ? 'rgb(128,128,128)' : (s.priority === 2 ? 'rgb(255,165,80)' : 'rgb(224,108,117)')) : 'gray';
-      rows += `<text class="glabel" data-path="${escA(s.path)}" data-line="${s.line}" x="${ind + 6}" y="${y + rh / 2 + 4}" font-size="12" fill="${textColor}" cursor="pointer">${esc(clip(s.title, Math.max(6, 26 - r.depth * 3)))} (${fmtHours(s.duration)}h)</text>` + taskBars(s, y + 4, ri);
+      rows += `<text class="glabel" data-path="${escA(s.path)}" data-line="${s.line}" x="${ind + 6}" y="${y + rh / 2 + 4}" font-size="12" fill="${textColor}" cursor="pointer">${esc(clip(s.title, Math.max(6, 26 - r.depth * 3)))} (${fmtDur(s.duration)})</text>` + taskBars(s, y + 4, ri);
       const dx = xAt(s.dlIdx);
       rows += `<line x1="${dx}" y1="${y + 2}" x2="${dx}" y2="${y + rh - 2}" stroke="${s.late ? 'rgb(224,108,117)' : 'rgb(152,195,121)'}" stroke-width="2" stroke-dasharray="3 2" pointer-events="none"/>`;
     });

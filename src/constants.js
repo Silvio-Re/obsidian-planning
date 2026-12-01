@@ -17,6 +17,11 @@ const CALENDAR_CHAR = '\u{1F4C5}';  // U+1F4C5: CALENDAR
 const ID_CHAR = '\u{1F194}';  // U+1F194: SQUARED CL
 const BLOCK_CHAR = '\u{26D4}';  // U+26D4: CROSSED SWORDS
 
+// Emoji variation selector (U+FE0F). Text-presentation symbols — the stopwatch U+23F1 and
+// the up/down double triangles U+23EB/23EC — render as emoji only with it, so Obsidian's Tasks
+// plugin and emoji pickers write it. Every marker regex accepts it optionally.
+const VS16 = '\\uFE0F?';
+
 export const CLOCK = CLOCK_CHAR;
 export const CHECK = CHECK_CHAR;
 export const CALENDAR = CALENDAR_CHAR;
@@ -60,37 +65,37 @@ export function priorityEmoji(rank) {
 // \s becomes \\s, \d becomes \\d, etc.
 
 export const priorityRe = new RegExp(
-  `(${P0}|${P1}|${P2}|${P3}|${P4})\\uFE0F?`,
+  `(${P0}|${P1}|${P2}|${P3}|${P4})${VS16}`,
   'u'
 );
 
 export const durRe = new RegExp(
-  `${CLOCK_CHAR} *(?::: *)?(?:` +
-  `(?<th>\\d{1,2})[:h](?<tmm>\\d{2})(?![A-Za-z\\d])` +
-  `|(?<num>\\d+(?:[.,]\\d+)?) *(?<unit>h|hours?|d|days?|j|jours?|min(?:ute)?s?)(?![A-Za-z\\d])` +
+  `${CLOCK_CHAR}${VS16} *(?::: *)?(?:` +
+  `(?<th>\\d{1,2})[:h](?<tmm>\\d{2})(?:m(?:in)?(?:ute)?s?)?(?![A-Za-z\\d])` +
+  `|(?<num>\\d+(?:[.,]\\d+)?) *(?<unit>h|hours?|heures?|d|days?|j|jours?|journées?|min(?:ute)?s?|mn|m)(?![A-Za-z\\d])` +
   `|(?<bnum>\\d{1,2}(?:[.,]\\d+)?)(?![A-Za-z\\d:]|\\s+[A-Za-z]|,\\s*[A-Za-z])` +
   `)`,
   'iu'
 );
 
 export const dateRe = new RegExp(
-  `${CALENDAR_CHAR}\\s*\\[*\\s*(\\d{4}-\\d{2}-\\d{2})(?:\\s*\\]*\\s*(\\d{1,2}):(\\d{2}))?`,
+  `${CALENDAR_CHAR}${VS16}\\s*\\[*\\s*(\\d{4}-\\d{2}-\\d{2})(?:\\s*\\]*\\s*(\\d{1,2}):(\\d{2}))?`,
   'u'
 );
 
 export const idRe = new RegExp(
-  `${ID_CHAR}\\s*([\\w-]+)`,
+  `${ID_CHAR}${VS16}\\s*([\\w-]+)`,
   'u'
 );
 
 // Completion date marker (✅ YYYY-MM-DD). Optional surrounding brackets/spaces are tolerated.
 export const completionRe = new RegExp(
-  `${CHECK_CHAR} *\\[*\\s*([0-9]{4}-[0-9]{2}-[0-9]{2})`,
+  `${CHECK_CHAR}${VS16} *\\[*\\s*([0-9]{4}-[0-9]{2}-[0-9]{2})`,
   'u'
 );
 
 export const blkRe = new RegExp(
-  `${BLOCK_CHAR}\\s*([\\w,\\-\\s]+)`,
+  `${BLOCK_CHAR}${VS16}\\s*([\\w,\\-\\s]+)`,
   'u'
 );
 
@@ -102,6 +107,25 @@ export function parsePriority(text) {
 
 export function fmtHours(h) {
   return h.toFixed(1).replace(/\.0$/, '');
+}
+
+// Format a duration for display in the largest unit that reads naturally: minutes below one
+// hour, hours up to one working day, days above it. Past one day the hour value is kept in
+// parentheses because the working day is an abstraction (1j = hoursPerDay, 7.8h by default).
+export function fmtDur(h) {
+  const perDay = USER_CONFIG?.hoursPerDay || 7.8;
+  if (!(h > 0)) return '0h';
+  if (h < 1) {
+    const m = Math.round(h * 60);
+    if (m < 60) return `${m} min`;
+  }
+  if (h < perDay - 1e-9) return `${fmtHours(h)}h`;
+  const d = h / perDay;
+  if (Math.abs(d - 1) < 1e-6) return '1j';
+  const days = Math.abs(d - Math.round(d)) < 1e-6
+    ? String(Math.round(d))
+    : d.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+  return `${days}j \u00b7 ${fmtHours(h)}h`;
 }
 
 // --- Completion-date filtering (used by the Completed Tasks month filter) ---
@@ -186,7 +210,7 @@ export function formatCompletedLine(t) {
   const out = ['- [x]'];
   if (t.title) out.push(t.title);
   if (t.dlStr) out.push(`${CALENDAR} [[[${t.dlStr}](${t.dlStr})]]`);
-  if (t.hours && t.hours > 0) out.push(`${CLOCK} ${fmtHours(t.hours)}h`);
+  if (t.hours && t.hours > 0) out.push(`${CLOCK} ${fmtDur(t.hours)}`);
   out.push(priorityEmoji(t.priority));
   if (t.compDate) out.push(`${CHECK} ${t.compDate}`);
   return out.join(' ');
@@ -205,7 +229,7 @@ export function ownDur(t) {
   if (raw == null) return 0;
   const unit = (g.unit ?? 'h').toLowerCase();
   const v = toNum(raw);
-  if (unit.startsWith('min')) return v / 60;
+  if (unit === 'm' || unit === 'mn' || unit.startsWith('min')) return v / 60;
   if (unit === 'd' || unit === 'j' || unit.startsWith('day') || unit.startsWith('jour')) {
     return v * (USER_CONFIG?.hoursPerDay || 7.8);
   }
@@ -218,7 +242,7 @@ export function cleanTitle(text) {
   // This pattern removes from the first metadata char to the end
   const metadataChars = `${CALENDAR_CHAR}${ID_CHAR}${BLOCK_CHAR}${P0}${P1}${P2}${P3}${P4}`;
   const metadataPattern = new RegExp(
-    `[${metadataChars}\\uFE0F].*`,
+    `(?:[${metadataChars}])${VS16}.*`,
     'u'
   );
   return text

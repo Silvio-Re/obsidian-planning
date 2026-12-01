@@ -10,7 +10,9 @@
     "dev": "npm test && npm run build",
     "check": "node scripts/build.js",
     "release": "node scripts/release.mjs",
-    "release:dry": "node scripts/release.mjs --dry-run"
+    "release:dry": "node scripts/release.mjs --dry-run",
+    "deploy": "npm run build && node scripts/deploy.mjs",
+    "deploy:check": "node scripts/deploy.mjs --check"
   },
   "keywords": [
     "obsidian",

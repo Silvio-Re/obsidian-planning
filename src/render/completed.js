@@ -10,7 +10,7 @@
 //
 // This is a direct copy of the gantt.js first-column logic, fed with the completed list.
 
-import { fmtHours, CHECK, completionKey, filterByCompletionRange, isCompleteDate, currentMonth, monthStartKey, monthEndKey } from '../constants.js';
+import { fmtDur, CHECK, filterByCompletionRange, isCompleteDate, currentMonth, monthStartKey, monthEndKey } from '../constants.js';
 import { esc, escA, clip, openTask } from '../utils.js';
 import { segsOf, completionStart, completionAnnotate, completionFlatten } from '../render_model.js';
 
@@ -81,7 +81,7 @@ export function renderCompleted(container, completed, today, opts = {}) {
       `border-bottom:1px solid rgba(128,128,128,0.1);background:${bg};cursor:pointer;">` +
       `<span style="color:${col}">${tri}</span><span style="color:${col}">${icon}</span>` +
       `<span style="color:${col};flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${label}</span>` +
-      `<span style="color:gray;font-size:12px;white-space:nowrap;">(${fmtHours(c.total)}h)</span></div>`
+      `<span style="color:gray;font-size:12px;white-space:nowrap;">(${fmtDur(c.total)})</span></div>`
     );
   }
 
@@ -93,7 +93,7 @@ export function renderCompleted(container, completed, today, opts = {}) {
       `<div class="crow" data-path="${escA(t.path)}" data-line="${t.line}" ` +
       `style="display:flex;align-items:center;gap:4px;padding:3px 8px;padding-left:${ind}px;` +
       `border-bottom:1px solid rgba(128,128,128,0.1);">` +
-      `<span style="color:gray;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;">${title} (${fmtHours(t.hours)}h)</span>` +
+      `<span style="color:gray;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;">${title} (${fmtDur(t.hours)})</span>` +
       `${date}</div>`
     );
   }

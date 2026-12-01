@@ -1,23 +1,49 @@
 // src/render/risk.js — at-risk panel: tasks with only a thin slack margin.
 // Obsidian/Dataview dependent — tested via the bundled planning.md.
-import { fmtHours } from '../constants.js';
-import { esc, escA, renderMd, openTask } from '../utils.js';
+import { fmtDur } from '../constants.js';
+import { openTask } from '../utils.js';
+
+// Inline markdown supported by renderMd (**bold**, ~~del~~, `code`), rebuilt as DOM nodes so
+// this panel never assigns innerHTML.
+function appendRichText(parent, text) {
+  const parts = String(text).split(/(\*\*[^*]+\*\*|~~[^~]+~~|`[^`]+`)/);
+  for (const part of parts) {
+    if (!part) continue;
+    if (part.length > 4 && part.startsWith('**') && part.endsWith('**')) parent.createEl('strong', { text: part.slice(2, -2) });
+    else if (part.length > 4 && part.startsWith('~~') && part.endsWith('~~')) parent.createEl('del', { text: part.slice(2, -2) });
+    else if (part.length > 2 && part.startsWith('`') && part.endsWith('`')) parent.createEl('code', { text: part.slice(1, -1) });
+    else parent.createEl('span', { text: part });
+  }
+}
 
 export function renderRisk(container, atRisk) {
   const div = container.createEl('div');
   div.style.cssText = 'font-size:13px;border:1px solid rgba(128,128,128,0.25);border-radius:6px;overflow:hidden;';
   if (!atRisk.length) {
-    div.innerHTML = '<div style="padding:8px;color:gray;font-size:12px;text-align:center;">No thin-margin tasks — every on-time task keeps at least a quarter day of slack before its deadline.</div>';
+    const empty = div.createEl('div', { text: 'No thin-margin tasks — every on-time task keeps at least a quarter day of slack before its deadline.' });
+    empty.style.cssText = 'padding:8px;color:gray;font-size:12px;text-align:center;';
     return;
   }
-  div.innerHTML = atRisk.map(t => `
-    <div class="prow" data-path="${escA(t.path)}" data-line="${t.line}"
-         style="cursor:pointer;display:flex;gap:8px;align-items:baseline;padding:4px 8px;border-bottom:1px solid rgba(128,128,128,0.15);">
-      <span style="color:rgb(255,165,80);font-weight:bold;">${fmtHours(Math.max(0, t.slackHours))}h</span>
-      <div style="flex:1;overflow:hidden;">
-        <div>${renderMd(t.title)} <b>(${fmtHours(t.duration)}h)</b></div>
-        <div style="color:gray;font-size:11px;margin-top:2px;">slack before due ${esc(t.deadline.toFormat('dd LLL yyyy'))} · ${esc(t.file)}</div>
-      </div>
-    </div>`).join('');
-  div.querySelectorAll('.prow').forEach(el => openTask(el));
+  for (const t of atRisk) {
+    const row = div.createEl('div');
+    row.className = 'prow';
+    row.setAttribute('data-path', t.path);
+    row.setAttribute('data-line', String(t.line));
+    row.style.cssText = 'cursor:pointer;display:flex;gap:8px;align-items:baseline;padding:4px 8px;border-bottom:1px solid rgba(128,128,128,0.15);';
+
+    const slack = row.createEl('span', { text: fmtDur(Math.max(0, t.slackHours)) });
+    slack.style.cssText = 'color:rgb(255,165,80);font-weight:bold;';
+
+    const body = row.createEl('div');
+    body.style.cssText = 'flex:1;overflow:hidden;';
+
+    const title = body.createEl('div');
+    appendRichText(title, t.title);
+    title.createEl('b', { text: ` (${fmtDur(t.duration)})` });
+
+    const meta = body.createEl('div', { text: `slack before due ${t.deadline.toFormat('dd LLL yyyy')} · ${t.file}` });
+    meta.style.cssText = 'color:gray;font-size:11px;margin-top:2px;';
+
+    openTask(row);
+  }
 }
