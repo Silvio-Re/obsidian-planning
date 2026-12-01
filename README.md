@@ -9,6 +9,11 @@ visual schedule with capacity analysis, a Gantt chart, and an execution-order li
    of the `planning.md` block — a single folder name or an array of names).
 2. Add task notes inside that folder.
 3. Place the contents of `planning.md` into a note where you want the dashboard to appear.
+4. Optional, for daily notes: place the contents of `daily.md` into **one** shared note
+   (e.g. `_Dashboards/Daily.md`) and embed it in your daily-note template with
+   `![[_Dashboards/Daily]]`. Every dated daily note then shows the tasks completed that day,
+   with a single copy of the block in the vault. The block finds the day from the note it is
+   viewed in; pasting it directly into a dated daily note (`YYYY-MM-DD`) works too.
 
 ## Task Format
 
@@ -110,8 +115,9 @@ The planner uses **Earliest Deadline First (EDF)**:
    Not late yet, but one surprise away from it — the place to look before committing to new work.
 6. **Ignored Tasks** — undone tasks with no effective deadline (review, correct, or delete).
 7. **Completed Tasks** — finished (`- [x]`) tasks as a foldable tree by project/subproject, with a
-   From/To date-range filter (defaults to the current month). Copy the same block into a dated daily
-   note (`YYYY-MM-DD`) to see only the tasks completed that day.
+   From/To date-range filter (defaults to the current month). For the per-day view, put the
+   `daily.md` block in one shared note and embed it in a dated daily note (`YYYY-MM-DD`): it then
+   shows only the tasks completed on that day (directly pasted blocks work the same way).
 
 ### Visual Indicators
 
@@ -148,7 +154,8 @@ src/
     ignored.js          — Undeclared tasks
     parsing_errors.js   — Malformed metadata
     completed.js        — Foldable project tree of finished tasks (single source of truth)
-    daily_notes.js      — "Completed today" view for daily-note templates
+    daily_notes.js      — "Completed today" view for daily-note templates (resolves the day
+                           from the note it is pasted in or embedded in)
   index.js              — Main orchestrator (dashboard entry)
   daily_notes.js        — Daily-note entry (filters the same tree to the note's date)
 test/                   — Parsing, scheduling, capacity, dependency, build, and render tests

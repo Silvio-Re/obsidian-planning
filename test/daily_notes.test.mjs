@@ -1,10 +1,12 @@
 // test/daily_notes.test.mjs — end-to-end tests for the daily-note "Completed today" view.
 //
-// Two things are verified:
+// Three things are verified:
 //   1. The bundled daily.md dashboard (rendered via the shared renderCompleted tree in onlyDate
 //      mode) shows only the /Projets tasks completed on the daily note's date, grouped by project,
 //      reusing the SAME grouped tree as the main dashboard (single source of truth).
-//   2. extractCompletedTask (the pure helper shared by both the dashboard and the daily view)
+//   2. The day is resolved from several candidates (own note title, hosting note for the
+//      shared-note embed pattern, active file), in that order of trust.
+//   3. extractCompletedTask (the pure helper shared by both the dashboard and the daily view)
 //      parses completion metadata in the expected shape.
 
 import assert from 'assert';
@@ -80,7 +82,7 @@ console.log('  daily note 2026-09-13 (no completions that day)…');
   console.log('    PASS');
 }
 
-// --- (c) Filtered to a day with completions but the note title is not a date: show the hint.
+// --- (c) Filtered to a day with completions but no candidate is a date: show the hint.
 console.log('  daily note "not-a-date" (not a dated note)…');
 {
   const root = runBundleDaily(pages, { today: '2026-09-15', dailyTitle: 'not-a-date' });
@@ -89,9 +91,65 @@ console.log('  daily note "not-a-date" (not a dated note)…');
   let hint = null;
   walkTree(root, (el) => {
     const blob = el.text || el.innerHTML || '';
-    if (!hint && blob.includes('Paste this block into a dated daily note')) hint = blob;
+    if (!hint && blob.includes('YYYY-MM-DD') && blob.includes('dated daily note')) hint = blob;
   });
   assert.ok(hint, 'hint text shown for a non-dated note');
+  assert.ok(hint.includes('embed'), 'hint explains the shared-note embed usage');
+  console.log('    PASS');
+}
+
+// --- (c2) Shared-note embed: the block's own note is NOT dated (dv.current() resolves to the
+// embedded shared note), and the day comes from the HOST note found via the workspace leaf.
+console.log('  embedded shared note, host leaf = dated daily note 2026-09-15…');
+{
+  const root = runBundleDaily(pages, { today: '2026-09-15', dailyTitle: 'Daily dashboard', hostTitle: '2026-09-15' });
+  const html = findCompleted(root);
+  assert.ok(html, 'completed tree rendered for an embedded block');
+  assert.ok(html.includes('Formulaire (1h)'), 'host day task (completed 2026-09-15) shown');
+  assert.ok(html.includes('Budget approved (3h)'), 'second project of the host day shown');
+  assert.ok(!html.includes('Done yesterday'), 'other days excluded when embedded');
+  console.log('    PASS');
+}
+
+// --- (c3) Active-file fallback: no leaf matches (container not attached yet), the day comes
+// from app.workspace.getActiveFile().
+console.log('  embedded shared note, no host leaf, active file = 2026-09-15…');
+{
+  const root = runBundleDaily(pages, { today: '2026-09-15', dailyTitle: 'Daily dashboard', activeTitle: '2026-09-15' });
+  const html = findCompleted(root);
+  assert.ok(html, 'completed tree rendered via the active-file fallback');
+  assert.ok(html.includes('Formulaire (1h)'), 'active file day task shown');
+  assert.ok(!html.includes('Done yesterday'), 'other days excluded via the active-file fallback');
+  console.log('    PASS');
+}
+
+// --- (c4) Candidate order: own title wins over the host leaf, and the host leaf wins over the
+// active file — the most direct identification of the viewed day must take precedence.
+console.log('  candidate precedence (own > host > active)…');
+{
+  // Own note is dated: it wins over a different dated host.
+  {
+    const root = runBundleDaily(pages, { today: '2026-09-15', dailyTitle: '2026-09-15', hostTitle: '2026-09-14' });
+    const html = findCompleted(root);
+    assert.ok(html, 'completed tree rendered');
+    assert.ok(!html.includes('Done yesterday'), 'own dated title wins over the host leaf');
+  }
+  // No dated own title: the host leaf wins over a different dated active file.
+  {
+    const root = runBundleDaily(pages, { today: '2026-09-15', dailyTitle: 'Daily dashboard', hostTitle: '2026-09-15', activeTitle: '2026-09-14' });
+    const html = findCompleted(root);
+    assert.ok(html, 'completed tree rendered');
+    assert.ok(!html.includes('Done yesterday'), 'host leaf wins over the active file');
+    assert.ok(html.includes('Formulaire (1h)'), 'host day task shown');
+  }
+  console.log('    PASS');
+}
+
+// --- (c5) Embed whose host resolves nothing dated: hint, not a tree.
+console.log('  embedded shared note, nothing dated anywhere…');
+{
+  const root = runBundleDaily(pages, { today: '2026-09-15', dailyTitle: 'Daily dashboard', activeTitle: 'random note' });
+  assert.strictEqual(findCompleted(root), null, 'no completed tree when no candidate is a date');
   console.log('    PASS');
 }
 

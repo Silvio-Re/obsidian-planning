@@ -23,8 +23,19 @@ export function collectDailyCompleted(pages) {
   return done;
 }
 
-// Render the daily completed view. `dailyTitle` is the daily note's title (yyyy-mm-dd) or null
-// when the current note is not a date-named daily note (then show a hint instead of an empty tree).
+// First candidate that is a real YYYY-MM-DD title, or null. Candidates are ordered by how
+// directly they identify the day being viewed (own note > hosting note > active file), so the
+// first hit is the most trustworthy one. Pure: trivially testable, no DOM/Obsidian calls.
+export function pickDailyTitle(candidates) {
+  for (const c of candidates || []) {
+    if (isCompleteDate(c)) return c;
+  }
+  return null;
+}
+
+// Render the daily completed view. `dailyTitle` is the day to show (the hosting daily note's
+// yyyy-mm-dd title) or null when no candidate resolves to a date (then show a hint instead of
+// an empty tree). See the daily_notes.js entry for how candidates are collected.
 export function renderDailyCompleted(container, pages, today, dailyTitle) {
   // The header is always shown; the body below it depends on whether this note is a dated daily.
   container.createEl('div', { text: 'Completed today' }).style.cssText =
@@ -32,7 +43,7 @@ export function renderDailyCompleted(container, pages, today, dailyTitle) {
 
   if (!isCompleteDate(dailyTitle)) {
     container.createEl('div', {
-      text: 'Paste this block into a dated daily note (file name YYYY-MM-DD) to see tasks completed that day.'
+      text: 'Place this block in one shared note and embed that note (![[shared note]]) in a dated daily note (file name YYYY-MM-DD), or paste it directly into one, to see the tasks completed that day.'
     }).style.cssText =
       'font-size:12px;color:gray;padding:6px 8px;border:1px solid rgba(128,128,128,0.2);border-radius:6px;margin-top:4px;';
     return;

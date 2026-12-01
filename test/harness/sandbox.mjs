@@ -52,6 +52,11 @@ export function makeEl(tag = 'div') {
     getAttribute() { return null; },
     querySelector() { return null; },
     querySelectorAll() { return []; },
+    // Mock DOM containment: self or any descendant (mock children live in _children).
+    contains(other) {
+      if (other === this) return true;
+      return (this._children || []).some((c) => c.contains(other));
+    },
     getBoundingClientRect() { return { left: 0, top: 0, width: 900, height: 500, right: 900, bottom: 500 }; },
     scrollIntoView() {},
     focus() {},
@@ -91,15 +96,29 @@ export function runBundle(pages, { today = '2026-09-15' } = {}) {
 
 // Run the bundled daily.md dashboard (the daily-note "completed today" view). Exposes dv.current()
 // so the entry can read the daily note's title (yyyy-mm-dd) and filter completed tasks to that day.
-export function runBundleDaily(pages, { today = '2026-09-15', dailyTitle = '2026-09-15' } = {}) {
+//
+// The entry resolves the day from several candidates (own note, host note, active file), so the
+// harness can fake each of them to exercise the embed path:
+//   dailyTitle — dv.current().file.name (the block's own note; null = no current note)
+//   hostTitle  — the workspace leaf whose view contains the block (the EMBEDDING daily note)
+//   activeTitle — app.workspace.getActiveFile() (the best-effort fallback)
+export function runBundleDaily(pages, { today = '2026-09-15', dailyTitle = '2026-09-15', hostTitle = null, activeTitle = null } = {}) {
   const code = loadBundle('daily.md');
   const root = makeEl();
 
+  const workspace = {};
+  if (hostTitle != null) {
+    workspace.iterateAllLeaves = (cb) => cb({ view: { file: { basename: hostTitle }, containerEl: root } });
+  }
+  if (activeTitle != null) {
+    workspace.getActiveFile = () => ({ basename: activeTitle });
+  }
+
   const dv = {
-    app: {},
+    app: { workspace },
     pages: () => pages,
     date: (s) => (s === 'today' ? DateTime.fromISO(today) : DateTime.fromISO(s)),
-    current: () => ({ file: { name: dailyTitle } }),
+    current: () => (dailyTitle == null ? null : { file: { name: dailyTitle } }),
     paragraph: () => {},
     container: root,
   };
