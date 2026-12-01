@@ -62,10 +62,10 @@ console.log('  daily note 2026-09-15 (partial-day filter)…');
   assert.ok(!html.includes('Done yesterday'), 'yesterday completion excluded from today');
   assert.ok(!html.includes('Pending task'), 'undone task excluded');
 
-  // Header rendered by the daily entry.
+  // No own header: the embedding note provides the title, so the block must not repeat it.
   let sawHeader = false;
   walkTree(root, (el) => { if (el.text === 'Completed today') sawHeader = true; });
-  assert.ok(sawHeader, '"Completed today" header rendered');
+  assert.ok(!sawHeader, 'no "Completed today" header inside the block');
 
   writeArtifact('daily-notes.html', html);
   console.log('    PASS');

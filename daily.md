@@ -1058,10 +1058,8 @@ function pickDailyTitle(candidates) {
 // yyyy-mm-dd title) or null when no candidate resolves to a date (then show a hint instead of
 // an empty tree). See the daily_notes.js entry for how candidates are collected.
 function renderDailyCompleted(container, pages, today, dailyTitle) {
-  // The header is always shown; the body below it depends on whether this note is a dated daily.
-  container.createEl('div', { text: 'Completed today' }).style.cssText =
-    'margin-top:24px;font-weight:700;font-size:13px;';
-
+  // No header of its own: the embedding note already shows the title, so the block starts
+  // directly with the tree (or the hint when the note is not a dated daily).
   if (!isCompleteDate(dailyTitle)) {
     container.createEl('div', {
       text: 'Place this block in one shared note and embed that note (![[shared note]]) in a dated daily note (file name YYYY-MM-DD), or paste it directly into one, to see the tasks completed that day.'
