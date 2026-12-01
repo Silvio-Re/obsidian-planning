@@ -6,7 +6,7 @@ import assert from 'assert';
 
 // Import constants - these use \u{XXXXXX} escape sequences
 import {
-  CLOCK, CALENDAR, ID_MARKER, BLOCK_MARKER,
+  CLOCK, CALENDAR, CHECK, ID_MARKER, BLOCK_MARKER,
   PRIORITY, PRIORITY_RANK, PRIORITY_DEFAULT,
   priorityRe, durRe, dateRe, idRe, blkRe,
   parsePriority, ownDur, cleanTitle, baseName, fmtHours
@@ -215,6 +215,23 @@ const ID = ID_MARKER, BLK = BLOCK_MARKER, CAL = CALENDAR, CLK = CLOCK;
   ] } }];
   const { warnings } = collectAll(pages);
   assert.strictEqual(warnings.length, 0, 'subtask id counts as a known dep target');
+}
+
+// A container with an open child and no date of its own (GDR) is flagged hasChildren, so the
+// ignored panel skips it; its child carries the schedule. A parent whose children are all done is
+// not a container.
+{
+  const pages = [{ file: { path: 'Projets/Autre.md', tasks: [
+    { text: 'GDR', line: 1, status: ' ', completed: false,
+      subtasks: [dvTask(`location ${CLK} 30min ${CAL} 2026-12-01`, 2)] },
+    { text: 'Solo', line: 3, status: ' ', completed: false,
+      subtasks: [{ text: 'done ' + CHECK + ' 2026-11-30', line: 4, status: 'x', completed: true, subtasks: [] }] },
+  ] } }];
+  const { all } = collectAll(pages);
+  const gdr = all.find(t => t.title === 'GDR');
+  const solo = all.find(t => t.title === 'Solo');
+  assert.strictEqual(gdr.hasChildren, true, 'GDR with an open child is a container');
+  assert.strictEqual(solo.hasChildren, false, 'parent with only completed children is not a container');
 }
 
 // Task with no deps at all -> never warns

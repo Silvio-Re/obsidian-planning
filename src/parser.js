@@ -107,6 +107,9 @@ export function collectAll(pages) {
       const dur = ownDur(t);
       if (dur < 0) parsingErrors.push(`Negative duration: ${dur}h`);
       const isIndented = childKeys.has(key);
+      // A task with open subtasks is a container: its children carry the schedule, so it is
+      // not reported as ignored when it has no date of its own.
+      const hasChildren = (t.subtasks ?? []).some(c => c.status !== '-' && !c.completed);
 
       const taskEntry = {
         key,
@@ -125,6 +128,7 @@ export function collectAll(pages) {
         title: cleanTitle(t.text),
         priority,
         isIndented,
+        hasChildren,
         _parsingErrors: parsingErrors,
       };
 

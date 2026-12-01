@@ -644,6 +644,9 @@ function collectAll(pages) {
       const dur = ownDur(t);
       if (dur < 0) parsingErrors.push(`Negative duration: ${dur}h`);
       const isIndented = childKeys.has(key);
+      // A task with open subtasks is a container: its children carry the schedule, so it is
+      // not reported as ignored when it has no date of its own.
+      const hasChildren = (t.subtasks ?? []).some(c => c.status !== '-' && !c.completed);
 
       const taskEntry = {
         key,
@@ -662,6 +665,7 @@ function collectAll(pages) {
         title: cleanTitle(t.text),
         priority,
         isIndented,
+        hasChildren,
         _parsingErrors: parsingErrors,
       };
 
@@ -1028,6 +1032,46 @@ function renderCompleted(container, completed, today, opts = {}) {
 
 
 
+
+// Open tasks marked [/] (in progress) from /Projets pages, ordered by file then line. Unlike the
+// completed list this is not date-filtered: work in progress is shown whatever day it is.
+function collectInProgress(pages) {
+  const out = [];
+  for (const page of pages || []) {
+    const path = page.file.path;
+    for (const t of page.file.tasks) {
+      if (t.status !== '/' || t.completed) continue;
+      out.push({
+        title: cleanTitle(t.text),
+        path,
+        file: baseName(path),
+        line: t.line,
+        hours: ownDur({ text: t.text }),
+        due: (t.text.match(dateRe) || [])[1] || null,
+      });
+    }
+  }
+  return out.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.line - b.line));
+}
+
+// In-progress tasks, one clickable row per task, same row shape as the ignored and parsing-error
+// lists (class prow, data-path/data-line, openTask). Nothing is drawn when no task is in progress.
+function renderInProgress(container, tasks) {
+  if (!tasks.length) return;
+  const box = container.createEl('div');
+  box.style.cssText = 'font-size:13px;border:1px solid rgba(128,128,128,0.25);border-radius:6px;overflow:hidden;';
+  box.innerHTML = tasks.map((t, idx) => `
+    <div class="prow" data-path="${escA(t.path)}" data-line="${t.line}"
+         style="cursor:pointer;display:flex;gap:8px;align-items:baseline;padding:4px 8px;border-bottom:1px solid rgba(128,128,128,0.15);">
+      <span style="color:rgb(97,175,239);font-weight:bold;">${idx + 1}.</span>
+      <div style="flex:1;">
+        <div>${renderMd(t.title)} <b>(${fmtDur(t.hours)})</b></div>
+        <div style="color:gray;font-size:11px;margin-top:2px;">${esc(t.file)}${t.due ? ` \u00b7 \ud83d\udcc5 ${esc(t.due)}` : ''}</div>
+      </div>
+    </div>`).join('');
+  box.querySelectorAll('.prow').forEach(el => openTask(el));
+}
+
 // Collect finished ([x]) tasks from /Projets pages into the shared completion shape. Only tasks
 // with a completion date ever reach renderCompleted (it filters on compDate), so tasks marked
 // done without a completion marker are naturally excluded from the daily view.
@@ -1058,6 +1102,7 @@ function pickDailyTitle(candidates) {
 // yyyy-mm-dd title) or null when no candidate resolves to a date (then show a hint instead of
 // an empty tree). See the daily_notes.js entry for how candidates are collected.
 function renderDailyCompleted(container, pages, today, dailyTitle) {
+  renderInProgress(container, collectInProgress(pages));
   // No header of its own: the embedding note already shows the title, so the block starts
   // directly with the tree (or the hint when the note is not a dated daily).
   if (!isCompleteDate(dailyTitle)) {

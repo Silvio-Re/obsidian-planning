@@ -274,8 +274,12 @@ async function main() {
     assert.ok(agenda.includes('Pr\u00e9parer la r\u00e9union'), 'today task listed');
     assert.ok(agenda.includes('HH:') === false, 'no literal template leftovers');
     assert.ok(headerIdx(root, 'Today') > -1, 'Today header present');
-    assert.ok(headerIdx(root, 'Today') < headerIdx(root, 'Capacity Chart'),
-      'Today panel comes before the Capacity Chart');
+    // Diagnostics first, capacity chart last (after the completed tasks).
+    const hdr = (t) => root._children.findIndex(c => c.text && c.text.startsWith(t));
+    assert.ok(hdr('Ignored first-class') < hdr('Today'), 'ignored list before Today');
+    assert.ok(hdr('Parsing errors') < hdr('Today'), 'parsing errors before Today');
+    assert.ok(hdr('Completed tasks') < hdr('Capacity Chart'), 'capacity chart after completed tasks');
+    assert.ok(hdr('Today') < hdr('Completed tasks'), 'Today panel before the completed list');
 
     // 9b. Nothing scheduled today (today is a weekend day, work resumes Monday)
     // -> explicit empty state

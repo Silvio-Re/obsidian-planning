@@ -71,6 +71,26 @@ console.log('  daily note 2026-09-15 (partial-day filter)…');
   console.log('    PASS');
 }
 
+// --- (a2) In-progress ([/]) tasks are listed in the daily view, whatever the day.
+console.log('  daily note: in-progress [/] tasks listed…');
+{
+  const wip = [
+    { file: { path: 'Projets/Formation.md', tasks: [
+      { line: 4, completed: false, status: '/', text: 'Rédiger le support ' + CLOCK + ' 2h ' + CALENDAR + ' 2026-10-01' },
+      { line: 5, completed: false, status: ' ', text: 'Not started ' + CLOCK + ' 1h' },
+    ] } },
+  ];
+  const root = runBundleDaily(wip, { today: '2026-09-15', dailyTitle: '2026-09-15' });
+  let html = '';
+  walkTree(root, (el) => { if (typeof el.innerHTML === 'string' && el.innerHTML.includes('class="prow"')) html = el.innerHTML; });
+  assert.ok(html.includes('Rédiger le support') && html.includes('(2h)'), 'in-progress task listed');
+  assert.ok(html.includes('2026-10-01'), 'due date shown');
+  assert.ok(!html.includes('Not started'), 'open task [ ] not listed as in progress');
+  assert.ok(html.includes('class="prow"') && html.includes('data-path="Projets/Formation.md"') && html.includes('data-line="4"'),
+    'in-progress row is clickable (prow with data-path/data-line)');
+  console.log('    PASS');
+}
+
 // --- (b) Filtered to a valid day with NO completions: show the empty state.
 console.log('  daily note 2026-09-13 (no completions that day)…');
 {

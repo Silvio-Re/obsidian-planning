@@ -32,6 +32,22 @@ const { tasks: all, items, locks, warnings: parsingWarnings, completed } = colle
 const today = dv.date('today');
 const SCHEDULE_CONFIG = { startHour: USER_CONFIG.startHour, hoursPerDay: USER_CONFIG.hoursPerDay, nonWorkingDays: nonWorkingSet(USER_CONFIG.nonWorkingDays) };
 
+// Section header followed by its own container, appended in call order.
+const section = (text, color) => {
+  const h = dv.container.createEl('div', { text });
+  h.style.cssText = `margin-top:16px;font-weight:700;font-size:13px;${color ? `color:${color};` : ''}`;
+  return dv.container.createEl('div');
+};
+
+// ===== DIAGNOSTICS (always rendered, at the top: what the planner could not use) =====
+// Ignored first-class undone tasks, then parsing errors, so they are seen before the schedule.
+const ignored = all.filter(r => !r.isIndented && !r.hasChildren && !r.locked && !r.eff);
+renderIgnored(section('Ignored first-class undone tasks (to review, correct or delete)', 'rgb(224,108,117)'), ignored);
+renderParsingErrors(section('Parsing errors (tasks with malformed metadata)', 'rgb(255,165,0)'), parsingWarnings);
+
+// Set inside the schedule branch; called last so the capacity chart ends the view.
+let renderCapacityLast = null;
+
 if (!items.length) {
   dv.paragraph('No tasks with a duration and an (own or inherited) deadline found.');
 } else {
@@ -59,19 +75,10 @@ if (!items.length) {
   deficitSummary.textContent = `${late} late ${late === 1 ? 'task' : 'tasks'} \u2014 peak deficit ${fmtDur(peakDeficit)} \u2014 ${fmtDur(planned)} planned`;
 
   // ===== RENDERING PHASE =====
-  // Each section is a header followed by its own container, appended in order,
-  // so the dashboard reads top-to-bottom: Today, capacity, Gantt, execution list.
-  const section = (text) => {
-    const h = dv.container.createEl('div', { text });
-    h.style.cssText = 'margin-top:16px;font-weight:700;font-size:13px;';
-    return dv.container.createEl('div');
-  };
-  // Today's agenda — first panel: the most actionable slice of the plan.
+  // Today's agenda — the most actionable slice of the plan.
   const seq = buildExecutionSequence(sched, locks, today);
   const agendaRows = selectTodayAgenda(seq);
   renderAgenda(section('Today'), agendaRows, scheduleData.calToDT);
-  // Capacity Chart
-  renderCapacity(section('Capacity Chart'), capacityData, SCHEDULE_CONFIG);
   // Gantt Chart
   renderGantt(section(`EDF schedule (single resource — weekday ${SCHEDULE_CONFIG.hoursPerDay}h — meetings fixed)`), scheduleData);
   // Execution List
@@ -79,16 +86,13 @@ if (!items.length) {
   // At-risk panel: on-time tasks whose slack margin is thin
   const slacked = computeSlack(scheduleData.sched, scheduleData.workDays, scheduleData.meetIv, SCHEDULE_CONFIG, today);
   renderRisk(section('At risk — on time but with almost no slack'), computeAtRisk(slacked, SCHEDULE_CONFIG));
-  // Ignored Tasks
-  const ignored = all.filter(r => !r.isIndented && !r.locked && !r.eff);
-  dv.container.createEl('div', { text: 'Ignored first-class undone tasks (to review, correct or delete)' }).style.cssText = 'margin-top:16px;font-weight:700;font-size:13px;color:rgb(224,108,117);';
-  renderIgnored(dv.container, ignored);
-
-  // Parsing Errors
-  dv.container.createEl('div', { text: 'Parsing errors (tasks with malformed metadata)' }).style.cssText = 'margin-top:16px;font-weight:700;font-size:13px;color:rgb(255,165,0);';
-  renderParsingErrors(dv.container, parsingWarnings);
+  // Capacity chart: rendered after the completed tasks, at the very end.
+  renderCapacityLast = () => renderCapacity(section('Capacity Chart'), capacityData, SCHEDULE_CONFIG);
 }
 
-// ===== COMPLETED TASKS (always rendered, at the very end) =====
+// ===== COMPLETED TASKS (always rendered) =====
 dv.container.createEl('div', { text: 'Completed tasks' }).style.cssText = 'margin-top:24px;font-weight:700;font-size:13px;';
 renderCompleted(dv.container, completed, today);
+
+// ===== CAPACITY CHART (last) =====
+if (renderCapacityLast) renderCapacityLast();

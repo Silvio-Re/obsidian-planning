@@ -15,13 +15,13 @@ function getIgnoreReason(d) {
 }
 
 // Also test the ignored filtering logic from src/index.js:
-// ignored = all.filter(r => !r.isIndented && !r.locked && !r.eff)
+// ignored = all.filter(r => !r.isIndented && !r.hasChildren && !r.locked && !r.eff)
 function isIgnored(d) {
-  return !d.isIndented && !d.locked && !d.eff;
+  return !d.isIndented && !d.hasChildren && !d.locked && !d.eff;
 }
 
-function task(ownDL, graphDL, eff, locked, isIndented) {
-  return { ownDL, graphDL, eff, locked: locked || false, isIndented: isIndented || false };
+function task(ownDL, graphDL, eff, locked, isIndented, hasChildren) {
+  return { ownDL, graphDL, eff, locked: locked || false, isIndented: isIndented || false, hasChildren: hasChildren || false };
 }
 
 // --- Reason: no deadline ---
@@ -58,10 +58,11 @@ const ignoredTasks = [
   task(today, null, null, false, false),     // eff = null => ignored
   task(null, null, null, false, false),      // no deadlines => ignored
   task(today, null, today, false, false),    // eff = today => NOT ignored
+  task(null, null, null, false, false, true), // container with open children (GDR) => NOT ignored
 ];
 
 const ignored = ignoredTasks.filter(isIgnored);
-assert.strictEqual(ignored.length, 3, '3 tasks ignored (not indented, not locked, no eff)');
+assert.strictEqual(ignored.length, 3, '3 tasks ignored (not indented, not container, not locked, no eff)');
 assert.strictEqual(ignored[2].ownDL?.toISODate(), undefined, 'third ignored has no ownDL');
 console.log('    isIgnored filter: PASS');
 
