@@ -60,6 +60,21 @@ fs.writeFileSync(note, written.replace(/\n/g, '\r\n'));
 r = run('--out', note, '--check');
 assert.strictEqual(r.status, 0, r.stderr);
 
+// 7. --daily writes the daily bundle alone (no headings), for the shared note.
+const dailyNote = path.join(tmpDir, 'Daily Planning.md');
+r = run('--daily', '--out', dailyNote);
+assert.strictEqual(r.status, 0, r.stderr);
+const dailyWritten = fs.readFileSync(dailyNote, 'utf8');
+assert.strictEqual(dailyWritten, daily + '\n', 'daily note is the daily bundle verbatim');
+assert.ok(!/^# (planning|daily)$/m.test(dailyWritten), 'daily note has no H1 headings');
+r = run('--daily', '--out', dailyNote, '--check');
+assert.strictEqual(r.status, 0, r.stderr);
+
+// 8. --daily --dry-run lists only the daily artifact.
+r = run('--daily', '--out', dailyNote, '--dry-run');
+assert.strictEqual(r.status, 0, r.stderr);
+assert.ok(!/planning\.md/.test(r.stdout), r.stdout);
+
 fs.rmSync(tmpDir, { recursive: true, force: true });
 console.log('deploy: all assertions passed');
 process.exit(0);

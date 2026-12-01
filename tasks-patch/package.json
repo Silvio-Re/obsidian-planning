@@ -1,0 +1,17 @@
+{
+  "name": "obsidian-tasks-duration-suggest",
+  "version": "1.4.2",
+  "description": "Adds duration (⏱) suggestions to the Obsidian Tasks auto-suggest popup",
+  "main": "main.js",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs",
+    "test": "node test.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.21.0",
+    "obsidian": "latest",
+    "typescript": "^5.4.0"
+  },
+  "license": "MIT"
+}

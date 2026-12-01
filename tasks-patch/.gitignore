@@ -1,0 +1,4 @@
+node_modules/
+main.js.map
+# packaging output (scripts/make_zip.py); build artifacts, not source
+*.zip
