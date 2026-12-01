@@ -96,7 +96,11 @@ The planner uses **Earliest Deadline First (EDF)**:
   capacity — work flows around them exactly like weekends, and they are shaded
   (purple) in the Gantt and capacity charts
 - **Priority correction**: if a high-priority task would be late, it is locked to an earlier slot
-  and the schedule is recomputed
+  and the schedule is recomputed. After the loop converges, **minimal locking** releases the
+  locks the schedule no longer needs: a lock is kept only while removing it would turn an
+  on-time task late or reintroduce a priority inversion (dependency-closure locks are kept
+  while their dependent is). Necessary locks stay in lock order at the front, which is why
+  an on-time task whose lock was needed can appear before tasks that are already late.
 
 ## Output Dashboard
 

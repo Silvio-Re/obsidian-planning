@@ -1169,6 +1169,64 @@ function computeSchedule(items, locks, today, SCHEDULE) {
     console.warn(`[planning] computeSchedule: priority correction did not converge in ${maxIterations} iterations; returning the schedule with an unresolved priority inversion`);
   }
 
+  // Minimal locking: keep only the locks the converged schedule actually needs. Removing a
+  // lock is safe only when, on the recomputed schedule, (a) no task that is currently on
+  // time turns late (the lock was protecting its own task's or a neighbour's on-time
+  // finish), and (b) no priority inversion reappears among the late tasks. Locks are tried
+  // in reverse lock order (the latest corrections are the most likely to have been chosen
+  // as a proxy for an inversion another lock already fixes); every accepted release becomes
+  // the new baseline. A lock is never released while a kept lock depends on it
+  // (transitively): the dependent is allocated first and would run before its own
+  // dependency. Tasks locked through a dependency closure whose dependent is itself
+  // released fall back into the pool together, where the normal dependency order applies.
+  if (!hasPriorityInversionAmongLate(finalSched)) {
+    const byId = new Map();
+    const byKey = new Map();
+    for (const it of items) {
+      if (it.id != null) byId.set(it.id, it);
+      byKey.set(`${it.path}:${it.line}`, it);
+    }
+
+    // Is `cand` reachable from the dependencies of any kept lock (other than itself)?
+    const isKeptDependency = (cand) => {
+      const candKey = `${cand.path}:${cand.line}`;
+      for (const other of lockedItems) {
+        if (other === cand) continue;
+        const seen = new Set();
+        const stack = [...(other.deps || [])];
+        while (stack.length) {
+          const d = stack.pop();
+          if (seen.has(d)) continue;
+          seen.add(d);
+          if (d === candKey || d === cand.id) return true;
+          const it = byId.get(d) || byKey.get(d);
+          if (it) stack.push(...(it.deps || []));
+        }
+      }
+      return false;
+    };
+
+    let prunedCount = 0;
+    for (let i = lockedItems.length - 1; i >= 0; i--) {
+      const cand = lockedItems[i];
+      if (isKeptDependency(cand)) continue;
+      const trialLocked = lockedItems.filter((l) => l !== cand);
+      const trialPool = [...remainingItems, cand];
+      const trialAllocator = createAllocator(today, workDays, meetIv, SCHEDULE);
+      const trialSched = scheduleWithEDF(trialPool, trialLocked, trialAllocator, today);
+      const onTimeNow = new Set(finalSched.filter(t => !t.late).map(t => `${t.path}:${t.line}`));
+      const regressed = trialSched.some(t => onTimeNow.has(`${t.path}:${t.line}`) && t.late);
+      if (regressed || hasPriorityInversionAmongLate(trialSched)) continue;
+      lockedItems = trialLocked;
+      remainingItems = trialPool;
+      finalSched = trialSched;
+      prunedCount++;
+    }
+    if (prunedCount > 0) {
+      console.info(`[planning] computeSchedule: minimal locking released ${prunedCount} redundant lock(s)`);
+    }
+  }
+
   const sched = finalSched;
 
   // Build lookup maps
