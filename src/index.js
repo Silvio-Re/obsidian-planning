@@ -42,8 +42,9 @@ const section = (text, color) => {
 // ===== DIAGNOSTICS (always rendered, at the top: what the planner could not use) =====
 // Ignored first-class undone tasks, then parsing errors, so they are seen before the schedule.
 const ignored = all.filter(r => !r.isIndented && !r.hasChildren && !r.locked && !r.eff);
-renderIgnored(section('Ignored first-class undone tasks (to review, correct or delete)', 'rgb(224,108,117)'), ignored);
-renderParsingErrors(section('Parsing errors (tasks with malformed metadata)', 'rgb(255,165,0)'), parsingWarnings);
+// A panel is drawn only when it has rows: an empty diagnostic is not shown at all.
+if (ignored.length) renderIgnored(section('Ignored first-class undone tasks (to review, correct or delete)', 'rgb(224,108,117)'), ignored);
+if (parsingWarnings.length) renderParsingErrors(section('Parsing errors (tasks with malformed metadata)', 'rgb(255,165,0)'), parsingWarnings);
 
 // Set inside the schedule branch; called last so the capacity chart ends the view.
 let renderCapacityLast = null;

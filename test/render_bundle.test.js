@@ -295,6 +295,21 @@ async function main() {
     console.log('    PASS');
   }
 
+  // --- 10a. Empty diagnostics: no ignored and no parsing-error panel is drawn ---
+  console.log('Test 10a: empty diagnostics are not shown');
+  {
+    const pages = [
+      { file: { path: 'Projets/Clean.md', tasks: [
+        { line: 1, completed: false, status: ' ', text: 'Plain \u{1F4C5} 2026-09-18 \u23f1 2h' },
+      ] } },
+    ];
+    const root = runBundle(pages, { today: '2026-09-15' });
+    const titles = root._children.map(c => c.text || '');
+    assert.ok(!titles.some(t => t.startsWith('Ignored first-class')), 'no ignored panel when empty');
+    assert.ok(!titles.some(t => t.startsWith('Parsing errors')), 'no parsing-error panel when empty');
+    console.log('    PASS');
+  }
+
   // --- 10. Gantt group labels carry the subtree's finish date ---
   console.log('Test 10: Gantt groups show per-project finish dates');
   {
